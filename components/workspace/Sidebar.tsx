@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useTheme } from "next-themes";
 import { useAppStore } from "@/store/useAppStore";
 import type { ModuleType } from "@/store/useAppStore";
+import { useAuth } from "@/context/AuthContext";
 import AmbientPlayer from "./AmbientPlayer";
 import SpotifyWidget from "./SpotifyWidget";
 import SettingsModal from "./SettingsModal";
@@ -111,6 +112,7 @@ export default function Sidebar() {
   const toggleSettings = useAppStore((s) => s.toggleSettings);
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const { user, signOut, syncStatus, isConfigured } = useAuth();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -220,6 +222,51 @@ export default function Sidebar() {
 
       {/* ── Bottom: Theme toggle, Settings, & Ambient player ── */}
       <div className="border-t border-border-color px-4 py-4 space-y-3">
+        {/* Cloud Sync & Account Status */}
+        <div className="px-2.5 py-2 rounded-lg bg-surface/50 border border-border-color/60 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 truncate">
+            {isConfigured ? (
+              syncStatus === 'syncing' ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                  <span className="text-[11px] text-muted truncate">Syncing...</span>
+                </>
+              ) : syncStatus === 'saved' ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="text-[11px] text-foreground/80 font-medium truncate">Cloud Synced</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-muted/60 shrink-0" />
+                  <span className="text-[11px] text-muted truncate">Cloud Ready</span>
+                </>
+              )
+            ) : (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500/60 shrink-0" />
+                <span className="text-[11px] text-muted/70 truncate">Offline Mode</span>
+              </>
+            )}
+          </div>
+          {user ? (
+            <button
+              onClick={() => signOut()}
+              className="text-[10px] text-muted hover:text-foreground transition-colors uppercase tracking-wider font-semibold hover:underline cursor-pointer"
+              title={`Logged in as ${user.email}. Click to sign out.`}
+            >
+              Sign Out
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="text-[10px] text-accent hover:underline uppercase tracking-wider font-semibold"
+            >
+              Sign In
+            </Link>
+          )}
+        </div>
+
         {/* Session stat */}
         {activeBook && (
           <div className="flex items-center justify-between px-2 py-1.5">
