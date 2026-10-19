@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
 import BookCard from "@/components/library/BookCard";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
 
 export default function LibraryPage() {
   const books = useAppStore((s) => s.books);
@@ -42,12 +44,80 @@ export default function LibraryPage() {
       });
   }, [books, searchQuery, genreFilter, sortOption]);
 
+  const { user, signOut, syncStatus, isConfigured } = useAuth();
+
   return (
     <div className="min-h-screen bg-background">
       {/* ── Header ──────────────────────────────────────────────── */}
       <header className="relative overflow-hidden border-b border-border-color">
+        {/* Top Account & Cloud Sync Status Bar */}
+        <div className="max-w-7xl mx-auto px-8 pt-5 flex items-center justify-between relative z-10">
+          <div className="flex items-center gap-2">
+            {isConfigured ? (
+              <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface/80 border border-border-color text-xs text-muted">
+                {syncStatus === 'syncing' && (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    <span>Syncing to Supabase...</span>
+                  </>
+                )}
+                {syncStatus === 'saved' && (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span className="text-foreground/80 font-medium">Cloud Saved</span>
+                  </>
+                )}
+                {syncStatus === 'idle' && (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-muted/60" />
+                    <span>Cloud Ready</span>
+                  </>
+                )}
+                {syncStatus === 'error' && (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-red-500" />
+                    <span className="text-red-500">Sync Error</span>
+                  </>
+                )}
+              </div>
+            ) : (
+              <span className="text-xs text-muted/60 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/50 border border-border-color/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500/70" />
+                Local Mode (Connect Supabase)
+              </span>
+            )}
+          </div>
 
-        <div className="relative max-w-7xl mx-auto px-8 pt-16 pb-12 flex flex-col items-center text-center">
+          <div className="flex items-center gap-3">
+            {user ? (
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 text-accent font-medium text-xs flex items-center justify-center uppercase">
+                    {(user.user_metadata?.full_name?.[0] || user.email?.[0] || "A")}
+                  </div>
+                  <span className="text-xs font-medium text-foreground/80 hidden sm:inline">
+                    {user.user_metadata?.full_name || user.email}
+                  </span>
+                </div>
+                <button
+                  onClick={() => signOut()}
+                  className="text-xs text-muted hover:text-foreground transition-colors px-2.5 py-1 rounded-md hover:bg-surface border border-transparent hover:border-border-color cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="text-xs font-medium text-foreground bg-surface hover:bg-surface/80 border border-border-color px-3.5 py-1.5 rounded-lg transition-all shadow-sm hover:border-accent/40"
+              >
+                Sign In
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="relative max-w-7xl mx-auto px-8 pt-10 pb-12 flex flex-col items-center text-center">
           {/* Logo / Title */}
           <motion.h1
             initial={{ opacity: 0, y: -20 }}

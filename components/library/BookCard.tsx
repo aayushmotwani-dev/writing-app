@@ -5,6 +5,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/store/useAppStore";
 import type { Book } from "@/data/mockData";
+import { useAuth } from "@/context/AuthContext";
+import { createClient } from "@/lib/supabase/client";
+import { deleteBookFromCloud } from "@/lib/supabase/syncService";
 
 interface BookCardProps {
   book: Book;
@@ -16,6 +19,8 @@ export default function BookCard({ book, index }: BookCardProps) {
   const deleteBook = useAppStore((s) => s.deleteBook);
   const renameBook = useAppStore((s) => s.renameBook);
   const duplicateBook = useAppStore((s) => s.duplicateBook);
+  const { user, isConfigured } = useAuth();
+  const supabase = createClient();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -228,6 +233,9 @@ export default function BookCard({ book, index }: BookCardProps) {
                   onClick={(e) => {
                     e.stopPropagation();
                     deleteBook(book.id);
+                    if (isConfigured && user) {
+                      deleteBookFromCloud(supabase, book.id, user.id);
+                    }
                   }}
                   className="flex-1 px-3 py-2 rounded-md bg-red-600 hover:bg-red-500 text-xs font-medium text-white transition-colors cursor-pointer"
                 >

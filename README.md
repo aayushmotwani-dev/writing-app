@@ -18,6 +18,7 @@ A premium, highly-aesthetic web-based writing environment designed for authors, 
 *   **The Lookbook**: A visually stunning grid to store inspiration, mood boards, and visual references. Features smooth gradient text-fading and micro-animations.
 *   **The Timeline**: A chronological beat-board to track story progression, plot points, and pacing.
 *   **Blueprint & Sandbox**: Advanced outlining and freeform scratchpad modules.
+*   **Supabase Cloud Sync & Auth**: Secure email authentication and automatic cloud synchronization of all your manuscripts, timelines, characters, and neural maps with PostgreSQL Row Level Security (RLS).
 *   **Ambient Player**: Built-in Spotify integration and ambient soundscapes to keep you in the flow state.
 *   **Bookshelf Interface**: A beautifully animated, physical-feeling library to manage all your active projects and manuscripts.
 
@@ -32,6 +33,7 @@ Manuscripta is built with a focus on "luxurious" web design:
 ## 🛠️ Tech Stack
 
 *   **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
+*   **Backend & Database**: [Supabase](https://supabase.com/) (PostgreSQL, Auth, RLS)
 *   **State Management**: [Zustand](https://github.com/pmndrs/zustand)
 *   **Editor**: [Tiptap](https://tiptap.dev/)
 *   **Graph/Nodes**: [React Flow](https://reactflow.dev/)
