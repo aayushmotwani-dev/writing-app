@@ -17,6 +17,7 @@ const lineSpacings = [
 ];
 
 const fontFamilies = [
+  { label: "Book", value: "font-prose" },
   { label: "Serif", value: "font-serif" },
   { label: "Sans", value: "font-sans" },
   { label: "Mono", value: "font-mono" },
@@ -74,17 +75,17 @@ export default function SettingsModal() {
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-8 overflow-y-auto max-h-[75vh]">
+            <div className="p-6 space-y-8 overflow-y-auto max-h-[75dvh]">
               
               {/* Font Family */}
               <div className="space-y-3">
                 <label className="text-sm font-medium text-foreground">Editor Font Family</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {fontFamilies.map((font) => (
                     <button
                       key={font.value}
                       onClick={() => updateEditorSettings({ fontFamily: font.value })}
-                      className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all ${
+                      className={`${font.value} px-2 py-2 text-xs font-medium rounded-lg border transition-all ${
                         editorSettings.fontFamily === font.value
                           ? "bg-accent/10 border-accent/50 text-accent"
                           : "border-border-color text-muted hover:border-foreground/30 hover:text-foreground"
@@ -99,7 +100,7 @@ export default function SettingsModal() {
               {/* Font Size */}
               <div className="space-y-3">
                 <label className="text-sm font-medium text-foreground">Editor Font Size</label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 min-[400px]:grid-cols-4 gap-2">
                   {fontSizes.map((size) => (
                     <button
                       key={size.value}

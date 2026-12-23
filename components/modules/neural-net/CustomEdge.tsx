@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { BaseEdge, EdgeLabelRenderer, EdgeProps, getBezierPath, useReactFlow } from "@xyflow/react";
+import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function CustomEdge({
@@ -45,6 +46,8 @@ export default function CustomEdge({
   const removeNeuralEdge = useAppStore((s) => s.removeNeuralEdge);
   const updateEdgeControlPoint = useAppStore((s) => s.updateEdgeControlPoint);
 
+  const handleLabelTap = useDoubleTap(() => setIsEditing(true));
+
   const handleBlur = () => {
     setIsEditing(false);
     if (label !== initialLabel) {
@@ -67,17 +70,35 @@ export default function CustomEdge({
     // Stop canvas panning
     e.stopPropagation();
 
+    // A tap also moves the finger a little, so bend the line only after a real drag
+    let dragged = false;
+    const startX = e.clientX;
+    const startY = e.clientY;
+
     // Start Dragging
     const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (!dragged && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 5) return;
+      dragged = true;
       const flowPos = screenToFlowPosition({ x: moveEvent.clientX, y: moveEvent.clientY });
       setActiveControlPoint(flowPos);
     };
 
-    const handlePointerUp = (upEvent: PointerEvent) => {
+    const stopListening = () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
       cleanupRef.current = null;
-      
+    };
+
+    const handlePointerCancel = () => {
+      stopListening();
+      setActiveControlPoint(null);
+    };
+
+    const handlePointerUp = (upEvent: PointerEvent) => {
+      stopListening();
+      if (!dragged) return;
+
       const finalPos = screenToFlowPosition({ x: upEvent.clientX, y: upEvent.clientY });
       setActiveControlPoint(null);
       updateEdgeControlPoint(bookId, id, finalPos);
@@ -85,10 +106,8 @@ export default function CustomEdge({
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
-    cleanupRef.current = () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-    };
+    window.addEventListener('pointercancel', handlePointerCancel);
+    cleanupRef.current = stopListening;
   };
 
   // Determine the curve shape
@@ -134,8 +153,9 @@ export default function CustomEdge({
         fill="none"
         stroke="transparent"
         strokeWidth={30}
+        className="nopan"
         onPointerDown={handlePointerDown}
-        style={{ cursor: isDragging ? 'grabbing' : 'grab', pointerEvents: 'stroke' }}
+        style={{ cursor: isDragging ? 'grabbing' : 'grab', pointerEvents: 'stroke', touchAction: 'none' }}
       />
       
       {/* Ghost Physics Lines while dragging */}
@@ -156,6 +176,7 @@ export default function CustomEdge({
             position: "absolute",
             transform: `translate(-50%, -50%) translate(${finalLabelX}px, ${finalLabelY}px)`,
             pointerEvents: "all",
+            touchAction: "none",
           }}
           className="nodrag nopan group flex items-center"
         >
@@ -184,8 +205,8 @@ export default function CustomEdge({
               </div>
             ) : (
               <span
-                onDoubleClick={() => setIsEditing(true)}
-                className={`text-[10px] font-sans px-1 select-none ${label ? 'text-foreground' : 'text-muted italic opacity-0 group-hover:opacity-100 transition-opacity'}`}
+                onClick={handleLabelTap}
+                className={`text-[10px] font-sans px-1 select-none ${label ? 'text-foreground' : 'text-muted italic opacity-0 group-hover:opacity-100 touch-visible transition-opacity'}`}
               >
                 {label || "drag to curve"}
               </span>
@@ -194,11 +215,12 @@ export default function CustomEdge({
             {/* Delete Edge Button */}
             {!isDragging && (
               <button
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
                   removeNeuralEdge(bookId, id);
                 }}
-                className="w-4 h-4 rounded-full flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors ml-1"
+                className="w-4 h-4 pointer-coarse:w-7 pointer-coarse:h-7 rounded-full flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors ml-1"
                 title="Delete Connection"
               >
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

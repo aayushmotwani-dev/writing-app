@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
@@ -20,10 +20,10 @@ export default function LoginPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // If already logged in, redirect home
-  if (user) {
-    router.push("/");
-    return null;
-  }
+  useEffect(() => {
+    if (user) router.replace("/");
+  }, [user, router]);
+  if (user) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +71,12 @@ export default function LoginPage() {
         router.push("/");
       }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
+      const message = err instanceof Error ? err.message : "Authentication failed.";
+      setErrorMsg(
+        /fetch|network|load failed/i.test(message)
+          ? "The cloud cannot be reached right now. Your books are safe on this device, so you can keep writing as a guest."
+          : message
+      );
     } finally {
       setLoading(false);
     }
@@ -94,7 +99,7 @@ export default function LoginPage() {
             </svg>
             <div className="h-px w-8 bg-gradient-to-l from-transparent to-accent/40" />
           </div>
-          <p className="mt-2 text-xs uppercase tracking-[0.2em] text-foreground/40 font-sans">
+          <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted font-sans">
             Cinematic Studio Cloud
           </p>
         </div>

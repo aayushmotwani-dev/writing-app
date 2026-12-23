@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Underline } from "@tiptap/extension-underline";
 import { TextStyle } from "@tiptap/extension-text-style";
@@ -150,22 +150,44 @@ export default function Typewriter() {
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  // The change that is not saved yet, and the text this editor saved or loaded last
+  const pendingRef = useRef<{ bookId: string; editor: Editor } | null>(null);
+  const lastTextRef = useRef(book?.manuscript);
 
+  const bookId = book?.id;
+
+  const saveNow = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    const pending = pendingRef.current;
+    if (!pending) return;
+    pendingRef.current = null;
+    const html = pending.editor.getHTML();
+    lastTextRef.current = html;
+    updateTypewriterText(pending.bookId, html);
+    setIsSaving(false);
+  }, [updateTypewriterText]);
+
+  // Save the last words when leaving the page, switching module or switching apps
   useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") saveNow();
     };
-  }, []);
+    document.addEventListener("visibilitychange", saveWhenHidden, true);
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      document.removeEventListener("visibilitychange", saveWhenHidden, true);
+      window.removeEventListener("pagehide", saveNow);
+      saveNow();
+    };
+  }, [saveNow]);
 
-  const handleUpdate = useCallback(({ editor }: { editor: import("@tiptap/react").Editor }) => {
-    if (!book) return;
+  const handleUpdate = useCallback(({ editor }: { editor: Editor }) => {
+    if (!bookId) return;
+    pendingRef.current = { bookId, editor };
     setIsSaving(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      updateTypewriterText(book.id, editor.getHTML());
-      setTimeout(() => setIsSaving(false), 500); // give it a brief "Saved" delay
-    }, 1000);
-  }, [book, updateTypewriterText]);
+    timeoutRef.current = setTimeout(saveNow, 1000);
+  }, [bookId, saveNow]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -193,43 +215,55 @@ export default function Typewriter() {
   });
 
   // Floating menu state
-  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number } | null>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
 
   useEffect(() => {
     if (!editor) return;
     const updateMenu = () => {
-      if (editor.state.selection.empty) {
-        setMenuCoords(null);
+      if (editor.state.selection.empty || !editor.isFocused) {
+        setMenuStyle(null);
         return;
       }
-      // Get coordinates of the selection
+      // Touch screens show their own copy/paste menu at the selection, so dock ours at the
+      // bottom of the visible area, right above the keyboard
+      if (window.matchMedia("(pointer: coarse), (max-width: 767px)").matches) {
+        const view = window.visualViewport;
+        const visibleBottom = view ? view.offsetTop + view.height : window.innerHeight;
+        setMenuStyle({ left: 8, right: 8, bottom: Math.max(0, window.innerHeight - visibleBottom) + 12 });
+        return;
+      }
+      // Float above the selection, but never outside the window
       const { from } = editor.state.selection;
       const coords = editor.view.coordsAtPos(from);
-      
-      // We adjust top/left to float above the selection
-      setMenuCoords({
-        top: coords.top - 50,
-        left: coords.left,
+      const menuWidth = 480;
+      setMenuStyle({
+        top: coords.top - 50 < 8 ? coords.bottom + 10 : coords.top - 50,
+        left: Math.max(8, Math.min(coords.left, window.innerWidth - menuWidth - 8)),
       });
     };
 
-    const handleBlur = () => setMenuCoords(null);
+    const handleBlur = () => setMenuStyle(null);
+    const viewport = window.visualViewport;
     editor.on('selectionUpdate', updateMenu);
     editor.on('blur', handleBlur);
+    viewport?.addEventListener('resize', updateMenu);
+    viewport?.addEventListener('scroll', updateMenu);
     return () => {
       editor.off('selectionUpdate', updateMenu);
       editor.off('blur', handleBlur);
+      viewport?.removeEventListener('resize', updateMenu);
+      viewport?.removeEventListener('scroll', updateMenu);
     };
   }, [editor]);
 
-  // Sync content when switching books
+  // Load the text again only if it changed outside this editor, for example by cloud sync
+  const manuscript = book?.manuscript;
   useEffect(() => {
-    if (!book) return;
-    if (editor && editor.getHTML() !== book.manuscript) {
-      // Check if it's vastly different to avoid cursor jumps on small updates
-      editor.commands.setContent(book.manuscript);
-    }
-  }, [book, editor]);
+    if (!editor || manuscript === undefined || pendingRef.current) return;
+    if (manuscript === lastTextRef.current) return;
+    lastTextRef.current = manuscript;
+    editor.commands.setContent(manuscript, { emitUpdate: false });
+  }, [manuscript, editor]);
 
   // Decoupled word counter
   const [wordCount, setWordCount] = useState(0);
@@ -309,7 +343,7 @@ export default function Typewriter() {
 
   return (
     <div 
-      className="flex h-full transition-colors duration-500"
+      className="relative overflow-hidden flex h-full transition-colors duration-500"
       style={{
         "--focus-intensity": (1 - editorSettings.focusIntensity / 100).toString()
       } as React.CSSProperties}
@@ -317,11 +351,11 @@ export default function Typewriter() {
       {/* Main writing area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Toolbar - Hides in Focus Mode */}
-        <div className={`flex items-center justify-between px-4 py-2 border-b border-border-color bg-background/80 backdrop-blur-sm sticky top-0 z-10 transition-transform duration-500 ${focusMode ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'}`}>
-          <div className="flex items-center gap-2">
+        <div className={`flex items-center justify-between gap-2 px-2 sm:px-4 py-2 whitespace-nowrap border-b border-border-color bg-background/80 backdrop-blur-sm sticky top-0 z-10 transition-transform duration-500 ${focusMode ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'}`}>
+          <div className="flex items-center sm:gap-2">
             <button
               onClick={toggleFocusMode}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-300 ${
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-xs font-medium transition-all duration-300 ${
                 focusMode
                   ? "bg-surface text-foreground shadow-sm border border-border-color/50"
                   : "text-muted hover:text-foreground hover:bg-surface border border-transparent"
@@ -332,7 +366,7 @@ export default function Typewriter() {
             </button>
             <button
               onClick={toggleCodex}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-300 ${
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-xs font-medium transition-all duration-300 ${
                 codexOpen
                   ? "bg-surface text-foreground shadow-sm border border-border-color/50"
                   : "text-muted hover:text-foreground hover:bg-surface border border-transparent"
@@ -342,7 +376,7 @@ export default function Typewriter() {
               Codex
             </button>
           </div>
-          <div className="flex items-center gap-4 text-xs text-muted">
+          <div className="flex items-center gap-2 sm:gap-4 text-xs text-muted">
             {editorSettings.showAutoSave && (
               <motion.span layout className="flex items-center gap-1.5 opacity-70">
                 {isSaving ? (
@@ -363,10 +397,10 @@ export default function Typewriter() {
 
             <motion.span layout className="tabular-nums">
               <span className="font-medium text-foreground/60">{wordCount.toLocaleString()}</span>
-              {editorSettings.sessionGoal > 0 ? ` / ${editorSettings.sessionGoal.toLocaleString()} words` : ' words'}
+              {editorSettings.sessionGoal > 0 ? <> / {editorSettings.sessionGoal.toLocaleString()}<span className="max-[430px]:hidden"> words</span></> : ' words'}
             </motion.span>
-            <span className="w-px h-3 bg-border-color" />
-            <motion.span layout className="tabular-nums">
+            <span className="max-sm:hidden w-px h-3 bg-border-color" />
+            <motion.span layout className="max-sm:hidden tabular-nums">
               <span className="font-medium text-foreground/60">{readingTime}</span> min read
             </motion.span>
           </div>
@@ -375,22 +409,22 @@ export default function Typewriter() {
         {/* Manuscript Editor */}
         <div
           ref={scrollContainerRef}
-          className={`flex-1 flex justify-center py-16 px-8 overflow-y-auto transition-all duration-700 ${
+          className={`flex-1 flex justify-center py-8 px-5 md:py-16 md:px-8 overflow-y-auto transition-all duration-700 min-h-0 ${
             focusMode ? "focus-mode" : ""
-          } ${editorSettings.fontFamily} font-prose`}
+          } ${editorSettings.fontFamily}`}
         >
           <div className={`${editorSettings.editorWidth} w-full relative`}>
             
             {/* Custom Floating Menu */}
             <AnimatePresence>
-              {editor && menuCoords && !editor.state.selection.empty && (
+              {editor && menuStyle && !editor.state.selection.empty && (
                 <motion.div 
                   initial={{ opacity: 0, y: 8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.96 }}
                   transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                  className="fixed bg-surface/90 backdrop-blur-2xl border border-border-color/80 shadow-[0_4px_24px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.06)] rounded-xl p-1.5 flex items-center gap-0.5 z-50 pointer-events-auto ring-1 ring-black/5"
-                  style={{ top: menuCoords.top, left: menuCoords.left, transform: 'translateX(-50%)' }}
+                  className="fixed bg-surface/90 backdrop-blur-2xl border border-border-color/80 shadow-[0_4px_24px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.06)] scroll-row rounded-xl p-1.5 flex items-center gap-0.5 *:shrink-0 max-md:gap-1.5 pointer-coarse:gap-1.5 z-50 pointer-events-auto ring-1 ring-black/5"
+                  style={menuStyle}
                   onMouseDown={(e) => e.preventDefault()}
                 >
                   <button
@@ -479,7 +513,9 @@ export default function Typewriter() {
                         editor.chain().focus().extendMarkRange('link').unsetLink().run();
                         return;
                       }
-                      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+                      // "example.com" without https:// would open a page inside this app
+                      const href = /^([a-z][a-z\d+.-]*:|\/|#)/i.test(url) ? url : `https://${url}`;
+                      editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
                     }}
                     className={`p-1.5 rounded-md transition-colors ${editor.isActive('link') ? 'bg-background text-foreground shadow-sm' : 'text-muted hover:text-foreground hover:bg-background'}`}
                   >
@@ -546,7 +582,7 @@ export default function Typewriter() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-6 right-6 z-50 opacity-50 hover:opacity-100 transition-opacity"
+            className="max-lg:hidden fixed top-6 right-6 z-50 opacity-50 hover:opacity-100 transition-opacity"
           >
             <button
               onClick={toggleFocusMode}
@@ -567,11 +603,11 @@ export default function Typewriter() {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 80, opacity: 0 }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            className="w-80 border-l border-border-color bg-sidebar h-full overflow-y-auto shrink-0"
+            className="w-80 max-w-[85vw] border-l border-border-color bg-sidebar h-full overflow-y-auto shrink-0 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-20 max-md:shadow-2xl"
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-border-color sticky top-0 bg-sidebar/90 backdrop-blur-sm z-10">
               <h2 className="font-serif text-sm font-semibold text-foreground">Character Codex</h2>
-              <button onClick={toggleCodex} className="p-1 rounded-md text-muted hover:text-foreground hover:bg-surface transition-colors duration-300">
+              <button onClick={toggleCodex} aria-label="Close codex" className="p-1 pointer-coarse:p-2.5 rounded-md text-muted hover:text-foreground hover:bg-surface transition-colors duration-300">
                 <CloseIcon />
               </button>
             </div>
@@ -579,6 +615,9 @@ export default function Typewriter() {
               {book.characters.map((character) => (
                 <CharacterCard key={character.id} character={character} />
               ))}
+              {book.characters.length === 0 && (
+                <p className="py-6 text-sm text-muted">No characters in this book.</p>
+              )}
             </div>
           </motion.aside>
         )}
@@ -592,7 +631,7 @@ export default function Typewriter() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
             onClick={toggleFocusMode}
-            className="fixed bottom-8 right-8 bg-surface/80 backdrop-blur-md border border-border-color p-3 rounded-full text-muted hover:text-accent hover:border-accent/50 shadow-lg z-50 transition-all duration-300 group"
+            className="fixed bottom-5 right-5 md:bottom-8 md:right-8 bg-surface/80 backdrop-blur-md border border-border-color p-3 rounded-full text-muted hover:text-accent hover:border-accent/50 shadow-lg z-50 transition-all duration-300 group"
             title="Exit Focus Mode (Esc)"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

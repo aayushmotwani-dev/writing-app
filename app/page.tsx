@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
 import BookCard from "@/components/library/BookCard";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { useMounted } from "@/lib/hooks/useMounted";
 
 export default function LibraryPage() {
   const books = useAppStore((s) => s.books);
@@ -22,12 +23,7 @@ export default function LibraryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOption, setSortOption] = useState<"edited" | "alphabetical">("edited");
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   const genres = useMemo(() => Array.from(new Set(books.map(b => b.genre).filter(Boolean))), [books]);
 
@@ -47,11 +43,12 @@ export default function LibraryPage() {
   const { user, signOut, syncStatus, isConfigured } = useAuth();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       {/* ── Header ──────────────────────────────────────────────── */}
       <header className="relative overflow-hidden border-b border-border-color">
+        <div aria-hidden="true" className="stage-light absolute inset-0 pointer-events-none" />
         {/* Top Account & Cloud Sync Status Bar */}
-        <div className="max-w-7xl mx-auto px-8 pt-5 flex items-center justify-between relative z-10">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-5 flex items-center justify-between relative z-10">
           <div className="flex items-center gap-2">
             {isConfigured ? (
               <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface/80 border border-border-color text-xs text-muted">
@@ -81,7 +78,7 @@ export default function LibraryPage() {
                 )}
               </div>
             ) : (
-              <span className="text-xs text-muted/60 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/50 border border-border-color/60">
+              <span className="text-xs text-muted flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/50 border border-border-color/60">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500/70" />
                 Local Mode (Connect Supabase)
               </span>
@@ -117,7 +114,7 @@ export default function LibraryPage() {
           </div>
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-8 pt-10 pb-12 flex flex-col items-center text-center">
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-12 flex flex-col items-center text-center">
           {/* Logo / Title */}
           <motion.h1
             initial={{ opacity: 0, y: -20 }}
@@ -145,7 +142,7 @@ export default function LibraryPage() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 font-sans text-sm md:text-base text-foreground/40 tracking-[0.2em] uppercase"
+            className="mt-3 font-sans text-sm md:text-base text-muted tracking-[0.15em] sm:tracking-[0.2em] uppercase"
           >
             Your Cinematic Writing Studio
           </motion.p>
@@ -182,7 +179,7 @@ export default function LibraryPage() {
 
 
       {/* ── Library Toolbar ─────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-8 py-8 flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="flex-1 w-full max-w-md relative">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input 
@@ -195,13 +192,13 @@ export default function LibraryPage() {
           />
         </div>
         
-        <div className="flex items-center gap-4 w-full md:w-auto">
+        <div className="flex items-center justify-between gap-3 md:gap-4 w-full md:w-auto">
           {genres.length > 0 && (
             <select
               value={genreFilter || ""}
               onChange={(e) => setGenreFilter(e.target.value || null)}
               suppressHydrationWarning
-              className="px-4 py-2.5 bg-surface border border-border-color rounded-full text-sm outline-none focus:border-accent text-muted cursor-pointer"
+              className="min-w-0 px-4 py-2.5 bg-surface border border-border-color rounded-full text-sm outline-none focus:border-accent text-muted cursor-pointer"
             >
               <option value="">All Genres</option>
               {genres.map(g => <option key={g} value={g}>{g}</option>)}
@@ -226,13 +223,13 @@ export default function LibraryPage() {
       </div>
 
       {/* ── Book Grid ───────────────────────────────────────────── */}
-      <main className="max-w-7xl mx-auto px-8 pb-12">
+      <main className="max-w-7xl mx-auto px-5 sm:px-8 pb-12">
         {!mounted ? (
           <div className="flex justify-center items-center py-32">
             <div className="w-8 h-8 rounded-full border-2 border-accent border-t-transparent animate-spin" />
           </div>
         ) : filteredBooks.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-8 gap-y-16 items-end pb-8">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-5 gap-y-10 sm:gap-x-8 sm:gap-y-16 items-end pb-8">
             {filteredBooks.map((book, index) => (
               <div key={book.id} className="relative group/shelf">
                 <BookCard book={book} index={index} />
@@ -260,31 +257,31 @@ export default function LibraryPage() {
                 strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="text-foreground/20"
+                className="text-muted/60"
               >
                 <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
               </svg>
             </div>
-            <p className="font-serif text-lg text-foreground/30">
-              No books yet
+            <p className="font-serif text-lg text-foreground/70">
+              {books.length > 0 ? "No manuscripts found" : "No books yet"}
             </p>
-            <p className="mt-1 font-sans text-sm text-foreground/20">
-              Create your first manuscript to begin
+            <p className="mt-1 font-sans text-sm text-muted">
+              {books.length > 0 ? "Try another search or genre" : "Create your first manuscript to begin"}
             </p>
-            <button
+            {books.length === 0 && <button
               onClick={loadExampleBooks}
               className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface border border-border-color text-sm font-medium text-muted hover:text-foreground hover:border-accent/50 transition-all duration-300 shadow-sm"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></svg>
               Load example projects
-            </button>
+            </button>}
           </motion.div>
         )}
       </main>
 
       {/* ── Footer whisper ──────────────────────────────────────── */}
       <footer className="pb-8 text-center">
-        <p className="font-sans text-[10px] tracking-[0.3em] uppercase text-foreground/15">
+        <p className="font-sans text-[10px] tracking-[0.3em] uppercase text-muted/70">
           Craft worlds. Tell stories.
         </p>
       </footer>

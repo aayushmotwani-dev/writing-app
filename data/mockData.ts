@@ -1050,6 +1050,11 @@ She bagged the matchbook and looked at Julian Cross's face — what was left of 
 // Exported Book Collection
 // ---------------------------------------------------------------------------
 
+// The example positions are percentages. Spread them out so the cards do not overlap.
+function spreadNodes(nodes: NeuralNode[]): NeuralNode[] {
+  return nodes.map((n) => ({ ...n, x: n.x * 12, y: n.y * 9 }));
+}
+
 export const mockBooks: Book[] = [
   {
     id: 'book-1',
@@ -1065,7 +1070,7 @@ export const mockBooks: Book[] = [
     characters: lastAlgorithmCharacters,
     snippets: lastAlgorithmSnippets,
     references: lastAlgorithmReferences,
-    neuralNodes: lastAlgorithmNodes,
+    neuralNodes: spreadNodes(lastAlgorithmNodes),
     neuralEdges: lastAlgorithmEdges,
     manuscript: lastAlgorithmManuscript,
   },
@@ -1082,7 +1087,7 @@ export const mockBooks: Book[] = [
     characters: emberBoneCharacters,
     snippets: emberBoneSnippets,
     references: emberBoneReferences,
-    neuralNodes: emberBoneNodes,
+    neuralNodes: spreadNodes(emberBoneNodes),
     neuralEdges: emberBoneEdges,
     manuscript: emberBoneManuscript,
   },
@@ -1099,7 +1104,7 @@ export const mockBooks: Book[] = [
     characters: glassHousesCharacters,
     snippets: glassHousesSnippets,
     references: glassHousesReferences,
-    neuralNodes: glassHousesNodes,
+    neuralNodes: spreadNodes(glassHousesNodes),
     neuralEdges: glassHousesEdges,
     manuscript: glassHousesManuscript,
   },
@@ -1116,7 +1121,7 @@ export const mockBooks: Book[] = [
     characters: velocityCharacters,
     snippets: velocitySnippets,
     references: velocityReferences,
-    neuralNodes: velocityNodes,
+    neuralNodes: spreadNodes(velocityNodes),
     neuralEdges: velocityEdges,
     manuscript: velocityManuscript,
   },
