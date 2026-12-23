@@ -59,6 +59,7 @@ function BarChartIcon() {
 /*  Action data                                                        */
 /* ------------------------------------------------------------------ */
 
+type Pane = "draft" | "analysis";
 type ActionKey = "stakes" | "subtext" | "pacing";
 
 interface ActionDef {
@@ -147,7 +148,7 @@ function PacingResponse() {
             </span>
             <motion.div
               initial={{ height: 0 }}
-              animate={{ height: `${act.pct}%` }}
+              animate={{ height: act.pct * 0.85 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
               className={`w-full rounded-t-md ${act.color}`}
             />
@@ -183,12 +184,13 @@ export default function EditorsDesk() {
   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
   const [annotationMode, setAnnotationMode] = useState<'none' | 'adverbs' | 'passive'>('none');
   const [copied, setCopied] = useState(false);
+  const [pane, setPane] = useState<Pane>("draft"); // phones show one pane at a time
 
   const manuscript = book?.manuscript;
   const paragraphs = useMemo(() => {
     if (!manuscript) return [];
     // Replace closing paragraph/br tags with newlines to preserve breaks, then strip remaining HTML
-    const withNewlines = manuscript.replace(/<\/p>|<br\s*\/?>/gi, '\n');
+    const withNewlines = manuscript.replace(/<\/(?:p|h[1-6]|li|blockquote|pre)>|<br\s*\/?>/gi, '\n');
     const plainText = withNewlines.replace(/<[^>]*>?/gm, '');
     return plainText.split(/\n+/).map(p => p.trim()).filter(Boolean);
   }, [manuscript]);
@@ -214,11 +216,12 @@ export default function EditorsDesk() {
 
     if (annotationMode === 'adverbs') {
       regex = /\b(\w+ly)\b/gi;
-      className = "bg-amber-500/20 text-amber-200 border-b border-amber-500/40 rounded px-0.5";
+      className = "bg-amber-500/20 text-amber-700 dark:text-amber-200 border-b border-amber-500/40 rounded px-0.5";
     } else {
       // passive voice
-      regex = /\b(is|are|was|were|be|been|being)\s+(\w+ed|en)\b/gi;
-      className = "bg-rose-500/20 text-rose-200 border-b border-rose-500/40 rounded px-0.5";
+      // One capture group only, otherwise split() returns extra parts and the wrong words are marked
+      regex = /\b((?:is|are|was|were|be|been|being)\s+\w+(?:ed|en))\b/gi;
+      className = "bg-rose-500/20 text-rose-700 dark:text-rose-200 border-b border-rose-500/40 rounded px-0.5";
     }
 
     const parts = text.split(regex);
@@ -234,9 +237,10 @@ export default function EditorsDesk() {
 
   const handleExport = () => {
     const data = `Analysis for ${book?.title || 'Draft'}\n\nWord Count: ${stats.wordCount}\nSentences: ${stats.sentenceCount}\nAvg Sentence Length: ${stats.avgSentenceLength} words\nReading Time: ${stats.readingTime} min\n`;
-    navigator.clipboard.writeText(data);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard.writeText(data).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => window.alert("Copying is blocked by the browser."));
   };
 
   const ResponseComponent = activeAction ? responses[activeAction] : null;
@@ -250,11 +254,28 @@ export default function EditorsDesk() {
   }
 
   return (
-    <div className="flex h-full">
+    <div className="flex flex-col md:flex-row h-full">
+      {/* Phone: switch between the two panes */}
+      <div className="md:hidden px-5 pt-4 pb-3 shrink-0">
+        <div className="flex bg-surface border border-border-color rounded-lg p-1 shadow-sm">
+          {(["draft", "analysis"] as const).map((key) => (
+            <button
+              key={key}
+              onClick={() => setPane(key)}
+              className={`flex-1 px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-300 ${
+                pane === key ? "bg-accent text-white shadow-sm" : "text-muted hover:text-foreground"
+              }`}
+            >
+              {key === "draft" ? "Draft" : "AI Analysis"}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Left pane — Draft */}
-      <div className="w-1/2 border-r border-border-color overflow-y-auto p-8 relative">
+      <div className={`${pane === "draft" ? "block" : "hidden"} md:block flex-1 min-h-0 md:flex-none w-full md:w-1/2 md:border-r border-border-color overflow-y-auto px-5 pb-5 md:p-8 relative`}>
         <div className="max-w-xl mx-auto">
-          <div className="flex items-center justify-between mb-8 sticky top-0 bg-background/95 backdrop-blur-sm z-10 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-6 md:mb-8 sticky top-0 bg-background/95 backdrop-blur-sm z-10 py-2">
             <div>
               <h2 className="font-serif text-2xl font-semibold text-foreground mb-1">
                 Draft
@@ -275,7 +296,7 @@ export default function EditorsDesk() {
               key={`p-${i}-${text.slice(0, 20)}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: i * 0.05, duration: 0.4 }}
+              transition={{ delay: Math.min(i * 0.05, 0.5), duration: 0.4 }}
               className="font-serif text-base leading-relaxed mb-4 text-foreground/80"
             >
               {renderAnnotatedText(text)}
@@ -286,9 +307,9 @@ export default function EditorsDesk() {
       </div>
 
       {/* Right pane — AI Analysis */}
-      <div className="w-1/2 overflow-y-auto p-8 bg-surface/30">
+      <div className={`${pane === "analysis" ? "block" : "hidden"} md:block flex-1 min-h-0 md:flex-none w-full md:w-1/2 overflow-y-auto p-5 md:p-8 bg-surface/30`}>
         <div className="max-w-xl mx-auto">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between gap-4 mb-6 md:mb-8">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-accent">
@@ -305,11 +326,11 @@ export default function EditorsDesk() {
             
             <button
               onClick={handleExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface border border-border-color text-xs font-medium text-muted hover:text-foreground hover:bg-background transition-colors"
+              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface border border-border-color text-xs font-medium text-muted hover:text-foreground hover:bg-background transition-colors"
             >
               {copied ? (
                 <>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="emerald" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-emerald-500" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                   <span className="text-emerald-500">Copied</span>
                 </>
               ) : (
@@ -322,7 +343,7 @@ export default function EditorsDesk() {
           </div>
 
           {/* Client-Side Stats */}
-          <div className="grid grid-cols-4 gap-3 mb-8">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-6 md:mb-8">
             <div className="p-3 bg-background border border-border-color rounded-xl flex flex-col justify-center text-center shadow-sm">
               <span className="text-xl font-bold text-foreground font-serif">{stats.wordCount.toLocaleString()}</span>
               <span className="text-[10px] text-muted uppercase tracking-wider mt-1">Words</span>

@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
+import { useAuth } from "@/context/AuthContext";
+import { useMounted } from "@/lib/hooks/useMounted";
 import { useAppStore, type ModuleType } from "@/store/useAppStore";
 
 import Sandbox from "@/components/modules/Sandbox";
@@ -22,11 +26,37 @@ const modules: Record<ModuleType, React.ComponentType> = {
 };
 
 export default function ModuleRenderer() {
+  const { bookId } = useParams<{ bookId: string }>();
+  const mounted = useMounted();
   const activeModule = useAppStore((s) => s.activeModule);
+  const activeBookId = useAppStore((s) => s.activeBookId);
+  const bookExists = useAppStore((s) => s.books.some((b) => b.id === bookId));
+  const { user, loading, syncStatus } = useAuth();
   const ActiveComponent = modules[activeModule];
 
+  const waitingForCloud = loading || (user !== null && (syncStatus === "syncing" || syncStatus === "idle"));
+
+  if (!mounted || activeBookId !== bookId || (!bookExists && waitingForCloud)) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!bookExists) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+        <p className="font-serif text-lg text-foreground/60">This manuscript is not on this device</p>
+        <Link href="/" className="mt-3 text-sm text-accent hover:underline">
+          Back to Library
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 h-full overflow-y-auto">
+    <div className="h-full overflow-y-auto overflow-x-hidden">
       <AnimatePresence mode="wait">
         <motion.div
           key={activeModule}

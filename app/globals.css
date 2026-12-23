@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Follow the theme button in the app, not the setting of the phone or computer */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -24,20 +27,20 @@
   --surface: #FFFDF9;
   --accent: #A03636;
   --accent-hover: #8B2D2D;
-  --muted: #8C857D;
+  --muted: #6F6860;
   --border-color: rgba(26, 24, 20, 0.09);
 }
 
 /* ── Dark theme ──────────────────────────────────────────── */
 .dark {
-  --background: #0C0C0C;
+  --background: #0C0B0A;
   --foreground: #E8E4DF;
-  --sidebar: #141414;
-  --surface: #1A1A1A;
+  --sidebar: #131211;
+  --surface: #1B1A18;
   --accent: #C4605A;
   --accent-hover: #D97570;
-  --muted: #7A7570;
-  --border-color: rgba(255, 255, 255, 0.08);
+  --muted: #9A938B;
+  --border-color: rgba(255, 246, 235, 0.1);
 }
 
 /* ── Base ────────────────────────────────────────────────── */
@@ -84,8 +87,7 @@ body {
 
 /* ── Selection ───────────────────────────────────────────── */
 ::selection {
-  background: var(--accent);
-  color: white;
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
 /* ── Focus visible (accessibility) ───────────────────────── */
@@ -97,13 +99,68 @@ body {
 
 /* ── Focus mode paragraph styling ────────────────────────── */
 .focus-mode .ProseMirror > * {
-  opacity: var(--focus-intensity, 0.3);
   transition: opacity 0.5s ease;
+}
+
+/* Dim only while a paragraph is active. Without a cursor the whole text would be dark. */
+.focus-mode .ProseMirror:has(> .has-focus) > * {
+  opacity: var(--focus-intensity, 0.3);
 }
 
 .focus-mode .ProseMirror > *:hover,
 .focus-mode .ProseMirror > *.has-focus {
   opacity: 1 !important;
+}
+
+/* ── Library ─────────────────────────────────────────────── */
+/* A faint stage light behind the title */
+.stage-light {
+  background: radial-gradient(
+    ellipse 60% 90% at 50% 0%,
+    color-mix(in srgb, var(--accent) 13%, transparent),
+    transparent 70%
+  );
+}
+
+/* ── Neural Net ──────────────────────────────────────────── */
+.react-flow__attribution {
+  background: transparent !important;
+  opacity: 0.5;
+}
+
+.react-flow__attribution a {
+  color: var(--muted) !important;
+}
+
+/* ── Touch screens ───────────────────────────────────────── */
+/* Buttons that appear on hover on a computer are always visible on touch screens.
+   Otherwise they are invisible but can still be tapped by accident. */
+@media (hover: none) {
+  .touch-visible {
+    opacity: 1 !important;
+  }
+
+  /* Lines are easier to connect with a finger */
+  .react-flow__handle::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+button,
+a,
+select {
+  touch-action: manipulation;
+}
+
+.scroll-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.scroll-row::-webkit-scrollbar {
+  display: none;
 }
 
 /* ── Tiptap / ProseMirror Prose Styling ──────────────────── */
@@ -114,6 +171,18 @@ body {
 .ProseMirror p {
   margin-bottom: 1.5em;
   line-height: 1.8;
+}
+
+.ProseMirror {
+  overflow-wrap: break-word;
+}
+
+.ProseMirror.leading-snug p {
+  line-height: 1.5;
+}
+
+.ProseMirror.leading-loose p {
+  line-height: 2.1;
 }
 
 .ProseMirror h1 {

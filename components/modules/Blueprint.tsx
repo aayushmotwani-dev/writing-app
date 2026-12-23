@@ -1,9 +1,11 @@
 /* eslint-disable react-hooks/refs */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable, type DropResult, type DraggableProvided, type DraggableStateSnapshot } from "@hello-pangea/dnd";
+import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
+import { useMounted } from "@/lib/hooks/useMounted";
 import { useAppStore, type BlueprintAct, type BeatCard, type Book } from "@/store/useAppStore";
 
 export default function Blueprint() {
@@ -15,13 +17,8 @@ export default function Blueprint() {
 
   const [isAddingAct, setIsAddingAct] = useState(false);
   const [newActTitle, setNewActTitle] = useState("");
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useMounted();
   const [filterTag, setFilterTag] = useState<string | null>(null);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsMounted(true);
-  }, []);
 
   const handleAddAct = () => {
     if (newActTitle.trim() && book) {
@@ -58,32 +55,32 @@ export default function Blueprint() {
   }
 
   return (
-    <div className="h-full flex flex-col p-8">
+    <div className="h-full flex flex-col p-5 md:p-8">
       {/* Top Toolbar */}
-      <div className="flex items-end justify-between mb-8 pb-4 border-b border-border-color">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 mb-5 md:mb-8 pb-4 border-b border-border-color">
         <div>
-          <motion.h1 layout="position" className="font-serif text-3xl font-bold text-foreground tracking-tight drop-shadow-md">
+          <motion.h1 layout="position" className="font-serif text-3xl font-bold text-foreground tracking-tight">
             Blueprint
           </motion.h1>
-          <div className="flex items-center gap-3 mt-2">
-            <motion.p layout="position" className="text-sm text-muted font-sans drop-shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
+            <motion.p layout="position" className="text-sm text-muted font-sans">
               Architect your narrative structure
             </motion.p>
-            <span className="w-1 h-1 rounded-full bg-border-color" />
+            <span className="max-md:hidden w-1 h-1 rounded-full bg-border-color" />
             <p className="text-xs font-medium text-foreground/70 tracking-wide uppercase">
               {book.acts.length} Acts <span className="mx-1 text-muted">•</span> {book.beats.length} Beats
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-3">
+        <div className="flex flex-col xl:items-end gap-3 min-w-0">
           {/* Tag Filter */}
           {book.beats.some(b => b.tags && b.tags.length > 0) && (
-            <div className="flex items-center gap-1.5">
+            <div className="scroll-row flex items-center gap-1.5 max-xl:-mx-5 max-xl:px-5 md:max-xl:-mx-8 md:max-xl:px-8 xl:flex-wrap xl:justify-end">
               <span className="text-[10px] uppercase font-bold text-muted mr-1">Filter</span>
               <button
                 onClick={() => setFilterTag(null)}
-                className={`px-2 py-0.5 text-xs rounded-full transition-colors ${filterTag === null ? 'bg-foreground text-background' : 'bg-surface text-muted hover:text-foreground'}`}
+                className={`shrink-0 whitespace-nowrap px-2 py-0.5 max-md:px-3 max-md:py-1 text-xs rounded-full transition-colors ${filterTag === null ? 'bg-foreground text-background' : 'bg-surface text-muted hover:text-foreground'}`}
               >
                 All
               </button>
@@ -91,7 +88,7 @@ export default function Blueprint() {
                 <button
                   key={tag}
                   onClick={() => setFilterTag(tag)}
-                  className={`px-2 py-0.5 text-xs rounded-full transition-colors ${filterTag === tag ? 'bg-accent text-white' : 'bg-surface text-muted hover:text-foreground'}`}
+                  className={`shrink-0 whitespace-nowrap px-2 py-0.5 max-md:px-3 max-md:py-1 text-xs rounded-full transition-colors ${filterTag === tag ? 'bg-accent text-white' : 'bg-surface text-muted hover:text-foreground'}`}
                 >
                   {tag}
                 </button>
@@ -99,7 +96,7 @@ export default function Blueprint() {
             </div>
           )}
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* Segmented Control */}
           <div className="flex items-center bg-surface border border-border-color rounded-lg p-1 shadow-sm">
             {(['3-act', '5-act', 'custom'] as const).map((preset) => (
@@ -147,7 +144,7 @@ export default function Blueprint() {
                 ) : (
                   <button
                     onClick={() => setIsAddingAct(true)}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-border-color bg-surface/50 hover:bg-surface text-sm font-medium text-foreground transition-colors shadow-sm ml-2"
+                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-border-color bg-surface/50 hover:bg-surface text-sm font-medium text-foreground transition-colors shadow-sm xl:ml-2"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                       <path d="M12 5v14M5 12h14" />
@@ -164,7 +161,7 @@ export default function Blueprint() {
 
       {/* Dynamic Kanban Board */}
       <DragDropContext onDragEnd={onDragEnd}>
-        <div className="flex-1 flex gap-6 overflow-x-auto overflow-y-hidden pb-4 snap-x">
+        <div className="flex-1 min-h-[440px] flex gap-4 md:gap-6 overflow-x-auto overflow-y-hidden pb-4 snap-x max-md:-mx-5 max-md:px-5 max-md:scroll-px-5">
           <AnimatePresence mode="popLayout">
             {book.acts.map((act) => (
               <ActColumn
@@ -207,6 +204,16 @@ function ActColumn({ book, act, beats, filterTag }: { book: Book; act: Blueprint
   const deleteAct = useAppStore((s) => s.deleteAct);
   const addBeatCard = useAppStore((s) => s.addBeatCard);
 
+  const startRename = () => {
+    if (book.activeStructure === 'custom') setIsEditingTitle(true);
+  };
+  const handleTitleTap = useDoubleTap(startRename);
+
+  const handleDeleteAct = () => {
+    const warning = `Delete "${act.title}" and its ${beats.length} beat${beats.length === 1 ? '' : 's'}?`;
+    if (beats.length === 0 || window.confirm(warning)) deleteAct(book.id, act.id);
+  };
+
   const handleRename = () => {
     if (editTitle.trim() && editTitle !== act.title) {
       renameAct(book.id, act.id, editTitle.trim());
@@ -223,14 +230,14 @@ function ActColumn({ book, act, beats, filterTag }: { book: Book; act: Blueprint
       animate={{ opacity: 1, scale: 1, x: 0 }}
       exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
       className={`flex-shrink-0 flex flex-col bg-surface/30 rounded-xl border border-border-color overflow-hidden snap-start relative group/col transition-all duration-300 ${
-        isCollapsed ? 'w-[60px] cursor-pointer' : 'w-[340px]'
+        isCollapsed ? 'w-[60px] cursor-pointer' : 'w-[82vw] max-w-[340px]'
       }`}
       onClick={() => isCollapsed && setIsCollapsed(false)}
     >
       {/* Column Header */}
       <div className={`p-4 border-b border-border-color/50 bg-background/50 backdrop-blur-sm flex items-center sticky top-0 z-10 transition-all ${isCollapsed ? 'flex-col justify-center h-full gap-4' : 'justify-between'}`}>
         {!isCollapsed && (
-          <div className="flex-1 mr-2" onDoubleClick={() => book.activeStructure === 'custom' && setIsEditingTitle(true)}>
+          <div className="flex-1 mr-2" onClick={handleTitleTap}>
           {isEditingTitle && book.activeStructure === 'custom' ? (
             <input
               autoFocus
@@ -252,7 +259,8 @@ function ActColumn({ book, act, beats, filterTag }: { book: Book; act: Blueprint
         <div className={`flex items-center ${isCollapsed ? 'flex-col gap-3' : 'gap-1'}`}>
           <button 
             onClick={(e) => { e.stopPropagation(); setIsCollapsed(!isCollapsed); }} 
-            className="w-6 h-6 flex items-center justify-center text-muted hover:text-foreground transition-colors"
+            className="w-6 h-6 pointer-coarse:w-9 pointer-coarse:h-9 flex items-center justify-center text-muted hover:text-foreground transition-colors"
+            aria-label={isCollapsed ? `Expand ${act.title}` : `Collapse ${act.title}`}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`transition-transform duration-300 ${isCollapsed ? 'rotate-180' : ''}`}>
               {isCollapsed ? <path d="M19 12H5m7 7-7-7 7-7" /> : <path d="M5 12h14M12 5l7 7-7 7" />}
@@ -265,8 +273,8 @@ function ActColumn({ book, act, beats, filterTag }: { book: Book; act: Blueprint
           )}
           {book.activeStructure === 'custom' && !isCollapsed && (
             <button
-              onClick={() => deleteAct(book.id, act.id)}
-              className="w-6 h-6 flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors opacity-0 group-hover/col:opacity-100"
+              onClick={handleDeleteAct}
+              className="w-6 h-6 flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors opacity-0 group-hover/col:opacity-100 touch-visible pointer-coarse:w-9 pointer-coarse:h-9"
               title="Delete Act"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -366,11 +374,11 @@ function BeatCardItem({ provided, snapshot, book, beat, isFilteredOut }: { provi
           onChange={(e) => setLocalTitle(e.target.value)}
           onBlur={() => updateBeatCard(book.id, beat.id, { title: localTitle })}
           placeholder="Beat Title"
-          className="font-bold text-sm bg-transparent text-foreground outline-none border-b border-transparent focus:border-accent transition-colors flex-1"
+          className="font-bold text-sm bg-transparent text-foreground outline-none border-b border-transparent focus:border-accent transition-colors flex-1 min-w-0"
         />
         <button
           onClick={() => deleteBeatCard(book.id, beat.id)}
-          className="w-6 h-6 flex-shrink-0 flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors opacity-0 group-hover/card:opacity-100"
+          className="w-6 h-6 flex-shrink-0 flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 rounded transition-colors opacity-0 group-hover/card:opacity-100 touch-visible pointer-coarse:w-9 pointer-coarse:h-9 pointer-coarse:-mt-2 pointer-coarse:-mr-2"
           title="Delete Beat"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -385,7 +393,7 @@ function BeatCardItem({ provided, snapshot, book, beat, isFilteredOut }: { provi
         onChange={(e) => setLocalDesc(e.target.value)}
         onBlur={() => updateBeatCard(book.id, beat.id, { description: localDesc })}
         placeholder="Describe what happens..."
-        className="w-full text-xs text-muted bg-transparent outline-none resize-none min-h-[60px] focus:text-foreground transition-colors"
+        className="w-full text-xs text-muted bg-transparent outline-none resize-none min-h-[60px] max-md:[field-sizing:content] focus:text-foreground transition-colors"
       />
 
       <div className="flex items-center justify-between mt-3 border-t border-border-color/50 pt-3">
@@ -417,7 +425,7 @@ function BeatCardItem({ provided, snapshot, book, beat, isFilteredOut }: { provi
       </div>
       
       {/* Drag handle indicator (optional, makes it feel more draggable) */}
-      <div className="absolute top-1/2 -left-1 -translate-y-1/2 opacity-0 group-hover/card:opacity-100 transition-opacity">
+      <div className="absolute top-1/2 left-1 md:-left-1 -translate-y-1/2 opacity-0 group-hover/card:opacity-100 touch-visible transition-opacity">
          <svg width="8" height="16" viewBox="0 0 8 16" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted/50">
            <circle cx="2" cy="4" r="1" />
            <circle cx="2" cy="8" r="1" />
