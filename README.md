@@ -1,59 +1,49 @@
-# 🖋️ Manuscripta
+# Manuscripta
 
-A premium, highly-aesthetic web-based writing environment designed for authors, screenwriters, and world-builders. Manuscripta combines distraction-free writing with powerful visualization tools, wrapping complex narrative architecture in a clean, native-feeling UI inspired by best-in-class apps like Bear, Linear, and Craft.
+A web app for writing stories and screenplays. I wanted one place to plan and write, instead of switching between a text editor, notes and plot boards, so I built this.
 
-**[Live Demo on Vercel](https://writingapp-aayush.vercel.app)**
-
-## 📸 Gallery
+**[Open the live app](https://writingapp-aayush.vercel.app)**
 
 <p align="center">
-  <img src="public/gallery/typewriter.png" width="48%" alt="Typewriter mode editor" />
-  <img src="public/gallery/neuralnet.png" width="48%" alt="Neural Net node graph" />
+  <img src="public/gallery/typewriter.png" width="48%" alt="The Typewriter editor" />
+  <img src="public/gallery/neuralnet.png" width="48%" alt="The Neural Net map of characters, events and places" />
 </p>
 
-## ✨ Core Features
+## What it does
 
-*   **Typewriter Mode**: A distraction-free, Tiptap-powered rich text editor with interactive floating toolbars, focus modes, and intelligent text highlighting.
-*   **Neural Net**: A dynamic, drag-and-drop node graph (powered by React Flow) to map out character relationships, lore, and interconnected story elements. Features custom physics-like draggable wires and interactive waypoints.
-*   **The Lookbook**: A visually stunning grid to store inspiration, mood boards, and visual references. Features smooth gradient text-fading and micro-animations.
-*   **The Timeline**: A chronological beat-board to track story progression, plot points, and pacing.
-*   **Blueprint & Sandbox**: Advanced outlining and freeform scratchpad modules.
-*   **Supabase Cloud Sync & Auth**: Secure email authentication and automatic cloud synchronization of all your manuscripts, timelines, characters, and neural maps with PostgreSQL Row Level Security (RLS).
-*   **Ambient Player**: Built-in Spotify integration and ambient soundscapes to keep you in the flow state.
-*   **Bookshelf Interface**: A beautifully animated, physical-feeling library to manage all your active projects and manuscripts.
+- **Typewriter:** the text editor. Focus mode dims everything except the paragraph you are writing.
+- **Neural Net:** a map of characters, events and places. Drag them around and connect them with lines.
+- **Blueprint:** plan the story in acts and beats.
+- **Timeline:** see the beats in order.
+- **Lookbook:** collect images with tags and notes.
+- **Sandbox:** write down raw ideas before they have a place in the story.
+- **Editor's Desk:** counts sentences, adverbs and passive voice, and estimates the reading time.
+- **Focus Music:** a small Spotify player for a playlist of your choice.
 
-## 🎨 Premium Aesthetics
+Sign in with email and your books are saved in the cloud. Each author can only read and change their own books (Row Level Security in PostgreSQL). Without Supabase keys, the app stores everything in the browser.
 
-Manuscripta is built with a focus on "luxurious" web design:
-*   **Glassmorphism & Blurs**: Deep `backdrop-blur-2xl` effects on dropdowns and floating menus.
-*   **Native-Feeling Interactions**: Custom spring-animations, tactile `active:scale` press states, and `cursor-default` overrides to mimic native desktop applications.
-*   **Warm Light Mode**: Curated off-white and parchment tones to reduce eye strain during long writing sessions.
-*   **Typography**: Clean, highly readable typography optimized for both UI navigation and long-form prose.
+## Built with
 
-## 🛠️ Tech Stack
+| Part | Tool |
+| --- | --- |
+| Framework | Next.js 16, React 19, TypeScript |
+| Database and login | Supabase (PostgreSQL, Auth) |
+| Editor | Tiptap |
+| Map | React Flow |
+| State | Zustand |
+| Styling and animation | Tailwind CSS, Framer Motion |
 
-*   **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
-*   **Backend & Database**: [Supabase](https://supabase.com/) (PostgreSQL, Auth, RLS)
-*   **State Management**: [Zustand](https://github.com/pmndrs/zustand)
-*   **Editor**: [Tiptap](https://tiptap.dev/)
-*   **Graph/Nodes**: [React Flow](https://reactflow.dev/)
-*   **Animations**: [Framer Motion](https://www.framer.com/motion/)
-*   **Styling**: [Tailwind CSS](https://tailwindcss.com/)
+## Run locally
 
-## 🚀 Getting Started
-
-First, clone the repository and install dependencies:
+Requires Node.js 20.9 or newer.
 
 ```bash
 git clone https://github.com/aayushmotwani-dev/writing-app.git
 cd writing-app
 npm install
-```
-
-Then, run the development server:
-
-```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result. The application stores state locally to ensure a snappy, private writing experience.
+The app runs at http://localhost:3000.
+
+For login and cloud sync, copy `.env.example` to `.env.local` and add your own Supabase URL and anon key. The database setup is described in [supabase/README.md](supabase/README.md).
