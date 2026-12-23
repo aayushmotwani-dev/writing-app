@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/store/useAppStore";
 import type { Book } from "@/data/mockData";
+import { getCover } from "@/lib/covers";
 import { useAuth } from "@/context/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { deleteBookFromCloud } from "@/lib/supabase/syncService";
@@ -20,7 +21,7 @@ export default function BookCard({ book, index }: BookCardProps) {
   const renameBook = useAppStore((s) => s.renameBook);
   const duplicateBook = useAppStore((s) => s.duplicateBook);
   const { user, isConfigured } = useAuth();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -111,9 +112,10 @@ export default function BookCard({ book, index }: BookCardProps) {
         whileHover={!isEditing && !showConfirmDelete && !isOpening ? { y: -2 } : {}}
         animate={isOpening ? { scale: 1.05, y: 15, opacity: 0 } : { scale: 1, y: 0, opacity: 1 }}
         transition={{ duration: isOpening ? 0.4 : 0.2, ease: isOpening ? "anticipate" : "easeOut" }}
-        className="relative aspect-[2/3] rounded-lg overflow-hidden bg-surface border border-border-color hover:border-accent/20 cursor-pointer group transition-all duration-300"
+        className="@container relative aspect-[2/3] rounded-lg overflow-hidden ring-1 ring-inset ring-white/10 cursor-pointer group transition-all duration-300"
         style={{
-          boxShadow: 'inset 5px 0 10px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.03)'
+          boxShadow: '0 1px 2px rgba(0,0,0,0.25), 0 10px 24px -6px rgba(0,0,0,0.35)',
+          background: getCover(book)
         }}
       >
         {/* Colored genre spine */}
@@ -122,17 +124,22 @@ export default function BookCard({ book, index }: BookCardProps) {
           style={{ background: `linear-gradient(to bottom, ${spineColor}, ${spineColor}88)` }}
         />
 
-        {/* Paper texture gradient */}
-        <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-foreground/[0.02] pointer-events-none" />
+        {/* Light on the cloth, and the fold next to the spine */}
+        <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-black/25 pointer-events-none" />
+        <div className="absolute inset-y-0 left-1 w-3 bg-gradient-to-r from-black/35 via-white/5 to-transparent pointer-events-none" />
+
+        {/* Fine frame, like a printed cover */}
+        <div className="max-sm:hidden absolute inset-y-2.5 left-5 right-2.5 rounded-sm border border-white/10 pointer-events-none" />
 
         {/* Action Menu (Ellipsis) */}
-        <div className="absolute top-3 right-3 z-20" ref={menuRef}>
+        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-30" ref={menuRef}>
           <button
             onClick={(e) => {
               e.stopPropagation();
               setMenuOpen(!menuOpen);
             }}
-            className="p-2 rounded-md bg-background/80 hover:bg-background text-muted hover:text-foreground border border-border-color backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-200"
+            className="p-2 rounded-md bg-background/80 hover:bg-background text-muted hover:text-foreground border border-border-color backdrop-blur-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch-visible transition-all duration-200"
+            aria-label={`Options for ${book.title}`}
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="1" />
@@ -149,7 +156,7 @@ export default function BookCard({ book, index }: BookCardProps) {
                 animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
                 exit={{ opacity: 0, scale: 0.95, y: -10, filter: "blur(4px)" }}
                 transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute right-0 mt-2 w-48 bg-background/80 backdrop-blur-2xl border border-border-color/80 rounded-xl shadow-2xl p-1 z-30 ring-1 ring-black/5"
+                className="absolute right-0 mt-2 w-48 max-w-[calc(100cqw-1.25rem)] bg-background/95 backdrop-blur-2xl border border-border-color/80 rounded-xl shadow-2xl p-1 z-30 ring-1 ring-black/5"
               >
                 <button
                   onClick={(e) => {
@@ -206,7 +213,7 @@ export default function BookCard({ book, index }: BookCardProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"
+              className="absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-3 sm:p-6 text-center"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-12 h-12 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center mb-3">
@@ -225,7 +232,7 @@ export default function BookCard({ book, index }: BookCardProps) {
                     e.stopPropagation();
                     setShowConfirmDelete(false);
                   }}
-                  className="flex-1 px-3 py-2 rounded-md bg-surface hover:bg-background text-xs font-medium text-white transition-colors"
+                  className="flex-1 px-1 sm:px-3 py-2 rounded-md bg-surface hover:bg-background text-xs font-medium text-foreground transition-colors"
                 >
                   Cancel
                 </button>
@@ -237,7 +244,7 @@ export default function BookCard({ book, index }: BookCardProps) {
                       deleteBookFromCloud(supabase, book.id, user.id);
                     }
                   }}
-                  className="flex-1 px-3 py-2 rounded-md bg-red-600 hover:bg-red-500 text-xs font-medium text-white transition-colors cursor-pointer"
+                  className="flex-1 px-1 sm:px-3 py-2 rounded-md bg-red-600 hover:bg-red-500 text-xs font-medium text-white transition-colors cursor-pointer"
                 >
                   Delete
                 </button>
@@ -247,7 +254,7 @@ export default function BookCard({ book, index }: BookCardProps) {
         </AnimatePresence>
 
         {/* Centered title / input */}
-        <div className="absolute inset-0 flex items-center justify-center p-6 z-10 pointer-events-none">
+        <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-6 pl-7 sm:pl-9 z-10 pointer-events-none">
           {isEditing ? (
             <input
               ref={inputRef}
@@ -261,7 +268,7 @@ export default function BookCard({ book, index }: BookCardProps) {
             />
           ) : (
             <h3
-              className="font-serif text-xl md:text-2xl font-semibold text-foreground text-center leading-snug pointer-events-auto"
+              className="font-serif text-xl md:text-2xl font-semibold text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.45)] text-center leading-snug break-words min-w-0 line-clamp-4 pointer-events-auto"
             >
               {book.title}
             </h3>
@@ -269,23 +276,23 @@ export default function BookCard({ book, index }: BookCardProps) {
         </div>
 
         {/* Bottom metadata bar */}
-        <div className="absolute bottom-0 inset-x-0 p-4 flex flex-col gap-2.5 z-10 pointer-events-none bg-gradient-to-t from-surface/80 to-transparent">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-sans font-medium uppercase tracking-widest text-muted px-2 py-0.5 rounded-sm border border-border-color bg-background/40 backdrop-blur-sm">
+        <div className="absolute bottom-0 inset-x-0 p-3 sm:p-4 flex flex-col gap-2.5 max-sm:pl-5 sm:pl-8 sm:pr-5 sm:pb-6 z-10 pointer-events-none bg-gradient-to-t from-black/55 to-transparent">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <span className="max-w-full truncate text-[10px] font-sans font-medium uppercase tracking-wider sm:tracking-widest text-white/85 px-1.5 py-0.5 rounded-sm border border-white/20 bg-black/20">
               {book.genre}
             </span>
-            <div className="flex items-center gap-2 text-[10px] font-sans text-muted">
+            <div className="flex items-center gap-2 whitespace-nowrap text-[10px] font-sans text-white/75">
               <span className="flex items-center gap-1">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-50"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
                 {wordCount.toLocaleString()}w
               </span>
-              <span className="w-px h-2.5 bg-border-color" />
+              <span className="w-px h-2.5 bg-white/25" />
               <span>{formattedDate}</span>
             </div>
           </div>
           {/* Thin progress bar */}
-          <div className="w-full h-0.5 bg-border-color rounded-full overflow-hidden">
-            <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${progressPercent}%`, backgroundColor: spineColor }} />
+          <div className="w-full h-0.5 bg-white/20 rounded-full overflow-hidden">
+            <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${progressPercent}%`, backgroundColor: 'rgba(255,255,255,0.8)' }} />
           </div>
         </div>
       </motion.div>

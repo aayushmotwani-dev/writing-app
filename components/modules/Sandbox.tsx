@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
 import { useAppStore, type Snippet } from "@/store/useAppStore";
 
 function formatRelativeTime(iso: string): string {
@@ -40,6 +41,13 @@ function SnippetCard({
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(snippet.content);
 
+  const startEditing = () => {
+    if (isEditing) return;
+    setEditText(snippet.content);
+    setIsEditing(true);
+  };
+  const handleTap = useDoubleTap(startEditing);
+
   const handleSave = () => {
     updateSandboxSnippet(bookId, snippet.id, editText);
     setIsEditing(false);
@@ -56,7 +64,7 @@ function SnippetCard({
         ease: "easeOut",
       }}
       className="break-inside-avoid mb-4 group relative"
-      onDoubleClick={() => { if (!isEditing) setIsEditing(true); }}
+      onClick={handleTap}
     >
       <div
         className="border-l-4 bg-surface rounded-lg p-4 shadow-sm
@@ -64,7 +72,7 @@ function SnippetCard({
         style={{ borderLeftColor: snippet.color }}
       >
         {/* Actions (Delete/Pin) on Hover */}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 z-10">
+        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 touch-visible transition-opacity flex items-center gap-1 z-10">
           <button
             onClick={(e) => { e.stopPropagation(); toggleSnippetPin(bookId, snippet.id); }}
             className={`p-1.5 rounded-md transition-colors ${snippet.pinned ? 'text-accent bg-accent/10' : 'text-muted hover:text-foreground hover:bg-surface'}`}
@@ -102,7 +110,7 @@ function SnippetCard({
             rows={Math.max(2, editText.split('\n').length)}
           />
         ) : (
-          <p className={`font-serif text-foreground/90 leading-relaxed text-[15px] whitespace-pre-wrap ${snippet.pinned ? 'mt-4' : ''}`}>
+          <p className={`font-serif text-foreground/90 leading-relaxed text-[15px] whitespace-pre-wrap ${snippet.pinned ? 'mt-4' : 'pointer-coarse:mt-5'}`}>
             {snippet.content}
           </p>
         )}
@@ -197,7 +205,7 @@ export default function Sandbox() {
   return (
     <div className="relative min-h-full flex flex-col">
       {/* Content area */}
-      <div className="p-8 flex-1">
+      <div className="px-5 pt-6 pb-28 md:p-8 flex-1">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -301,9 +309,12 @@ export default function Sandbox() {
       {/* Floating add button */}
       <button
         onClick={() => {
-          handleAddSnippet("A new idea begins here…", "");
+          // Save what is typed in the box. An empty box adds a starter card, as before.
+          handleAddSnippet(newText.trim() ? newText : "A new idea begins here…", newTag);
+          setNewText("");
+          setNewTag("");
         }}
-        className="fixed bottom-8 right-8 bg-accent text-white rounded-full
+        className="fixed bottom-5 right-5 md:bottom-8 md:right-8 bg-accent text-white rounded-full
                    px-6 py-3 shadow-lg hover:bg-accent-hover
                    transition-colors duration-300 font-sans text-sm font-medium
                    flex items-center gap-2 z-50 cursor-pointer"

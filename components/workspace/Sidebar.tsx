@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { useAppStore } from "@/store/useAppStore";
 import type { ModuleType } from "@/store/useAppStore";
 import { useAuth } from "@/context/AuthContext";
+import { useMounted } from "@/lib/hooks/useMounted";
 import AmbientPlayer from "./AmbientPlayer";
 import SpotifyWidget from "./SpotifyWidget";
 import SettingsModal from "./SettingsModal";
@@ -109,15 +110,28 @@ export default function Sidebar() {
   const activeBookId = useAppStore((s) => s.activeBookId);
   const books = useAppStore((s) => s.books);
   const activeBook = books.find(b => b.id === activeBookId);
+  const activeItem = NAV_ITEMS.find((item) => item.key === activeModule);
   const toggleSettings = useAppStore((s) => s.toggleSettings);
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
+  const focusMode = useAppStore((s) => s.focusMode);
+  // Below the lg breakpoint the sidebar is a drawer that slides in over the page
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { user, signOut, syncStatus, isConfigured } = useAuth();
 
+  const openModule = (module: ModuleType) => {
+    setActiveModule(module);
+    setDrawerOpen(false);
+  };
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, []);
+    if (!drawerOpen) return;
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [drawerOpen]);
 
   // Global Keyboard Shortcuts for Navigation
   useEffect(() => {
@@ -135,9 +149,59 @@ export default function Sidebar() {
   }, [setActiveModule]);
 
   return (
-    <aside className="w-64 h-screen bg-sidebar border-r border-border-color flex flex-col shrink-0 select-none">
+    <>
+      {/* ── Phone and tablet: top bar ── */}
+      <header
+        className={`lg:hidden h-13 shrink-0 items-center gap-2 px-2 bg-sidebar border-b border-border-color select-none ${
+          focusMode && activeModule === "typewriter" ? "hidden" : "flex"
+        }`}
+      >
+        <button
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={drawerOpen}
+          className="w-11 h-11 flex items-center justify-center rounded-lg text-muted hover:text-foreground transition-colors cursor-pointer"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <line x1="3" y1="6" x2="17" y2="6" />
+            <line x1="3" y1="10" x2="17" y2="10" />
+            <line x1="3" y1="14" x2="12" y2="14" />
+          </svg>
+        </button>
+        <span className="font-serif text-base text-foreground truncate flex-1 min-w-0">{activeBook?.title}</span>
+        <span className="flex items-center gap-2 pr-2 text-xs text-muted shrink-0">
+          <span className="text-accent [&_svg]:w-4 [&_svg]:h-4">{activeItem?.icon}</span>
+          {activeItem?.label}
+        </span>
+      </header>
+
+      {/* ── Phone and tablet: dark layer behind the drawer ── */}
+      <div
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+        className={`lg:hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
+          drawerOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+      />
+
+    <aside
+      className={`w-64 h-dvh bg-sidebar border-r border-border-color flex flex-col shrink-0 select-none
+                  max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-[70] max-lg:w-72 max-lg:max-w-[85vw]
+                  max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-out
+                  ${drawerOpen ? "max-lg:shadow-2xl" : "max-lg:-translate-x-full max-lg:invisible"}`}
+    >
       {/* ── Top: Back link & book title ── */}
-      <div className="px-5 pt-5 pb-4 space-y-3">
+      <div className="relative px-5 pt-5 pb-4 space-y-3">
+        <button
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Close menu"
+          className="lg:hidden absolute top-2 right-2 w-11 h-11 flex items-center justify-center rounded-lg text-muted hover:text-foreground transition-colors cursor-pointer"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
         <Link
           href="/"
           className="text-sm text-muted hover:text-foreground transition-colors duration-300
@@ -174,7 +238,7 @@ export default function Sidebar() {
           return (
             <button
               key={key}
-              onClick={() => setActiveModule(key)}
+              onClick={() => openModule(key)}
               className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg cursor-pointer group relative
                          transition-all duration-200 text-left
                          ${
@@ -197,7 +261,7 @@ export default function Sidebar() {
         {/* ── Outline Tree ── */}
         {activeBook && (
           <div className="mt-8 px-2 pb-4">
-            <h3 className="text-[10px] font-bold text-foreground/40 uppercase tracking-widest mb-3 pl-2">Story Outline</h3>
+            <h3 className="text-[10px] font-bold text-muted uppercase tracking-widest mb-3 pl-2">Story Outline</h3>
             <div className="space-y-3">
               {activeBook.acts.map(act => (
                 <div key={act.id} className="group/act">
@@ -206,8 +270,8 @@ export default function Sidebar() {
                     {activeBook.beats.filter(b => b.actId === act.id).map(beat => (
                       <div 
                         key={beat.id} 
-                        className="text-[11px] text-muted/80 truncate hover:text-accent cursor-pointer transition-colors duration-150 py-0.5 pl-2 -ml-px border-l-2 border-transparent hover:border-accent/50"
-                        onClick={() => setActiveModule('blueprint')}
+                        className="text-[11px] text-muted truncate hover:text-accent cursor-pointer transition-colors duration-150 py-0.5 pl-2 -ml-px border-l-2 border-transparent hover:border-accent/50"
+                        onClick={() => openModule('blueprint')}
                       >
                         {beat.title}
                       </div>
@@ -236,6 +300,11 @@ export default function Sidebar() {
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                   <span className="text-[11px] text-foreground/80 font-medium truncate">Cloud Synced</span>
                 </>
+              ) : syncStatus === 'error' ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                  <span className="text-[11px] text-red-500 truncate">Sync Error</span>
+                </>
               ) : (
                 <>
                   <span className="w-2 h-2 rounded-full bg-muted/60 shrink-0" />
@@ -245,7 +314,7 @@ export default function Sidebar() {
             ) : (
               <>
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500/60 shrink-0" />
-                <span className="text-[11px] text-muted/70 truncate">Offline Mode</span>
+                <span className="text-[11px] text-muted truncate">Offline Mode</span>
               </>
             )}
           </div>
@@ -270,7 +339,7 @@ export default function Sidebar() {
         {/* Session stat */}
         {activeBook && (
           <div className="flex items-center justify-between px-2 py-1.5">
-            <span className="text-[10px] font-sans uppercase tracking-widest text-muted/60">Session</span>
+            <span className="text-[10px] font-sans uppercase tracking-widest text-muted">Session</span>
             <span className="text-[11px] font-mono text-accent font-medium">
               {(activeBook.manuscript ? activeBook.manuscript.replace(/<[^>]*>?/gm, '').split(/\s+/).filter(Boolean).length : 0).toLocaleString()} words
             </span>
@@ -314,8 +383,9 @@ export default function Sidebar() {
 
           {/* Settings Toggle */}
           <button
-            onClick={toggleSettings}
-            className="text-muted hover:text-foreground transition-colors p-1"
+            onClick={() => { setDrawerOpen(false); toggleSettings(); }}
+            aria-label="Settings"
+            className="text-muted hover:text-foreground transition-colors p-1 max-lg:p-2.5 max-lg:-mr-2.5"
             title="Settings"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -337,5 +407,6 @@ export default function Sidebar() {
         document.body
       )}
     </aside>
+    </>
   );
 }

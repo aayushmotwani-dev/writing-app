@@ -112,7 +112,7 @@ export const useAppStore = create<AppState>()(
     fontSize: "text-lg",
     lineSpacing: "leading-relaxed",
     focusIntensity: 70, // percentage of dimming
-    fontFamily: "font-serif",
+    fontFamily: "font-prose",
     editorWidth: "max-w-[70ch]",
     showAutoSave: true,
     typewriterScroll: false,
@@ -132,7 +132,8 @@ export const useAppStore = create<AppState>()(
   getActiveBook: () => {
     const state = get();
     const book = state.books.find((b) => b.id === state.activeBookId);
-    return book ?? state.books[0] ?? undefined;
+    // Never fall back to another book: edits would be saved in the wrong manuscript
+    return book;
   },
 
   addSnippet: (bookId, snippet) =>
@@ -274,30 +275,44 @@ export const useAppStore = create<AppState>()(
 
   // ACTS & BEATS
   setStructurePreset: (bookId, presetType) =>
-    set((state) => ({
-      books: state.books.map((b) => {
-        if (b.id !== bookId) return b;
-        let newActs: BlueprintAct[] = [];
-        if (presetType === '3-act') {
-          newActs = [
+    set((state) => updateBook(state, bookId, (b) => {
+      if (presetType === b.activeStructure) return {};
+      // "Custom" starts from the current acts, so nothing the author wrote is lost
+      if (presetType === 'custom') return { activeStructure: presetType };
+
+      const newActs: BlueprintAct[] = presetType === '3-act'
+        ? [
             { id: 'act-1', title: 'Act I' },
             { id: 'act-2', title: 'Act II' },
             { id: 'act-3', title: 'Act III' },
-          ];
-        } else if (presetType === '5-act') {
-          newActs = [
+          ]
+        : [
             { id: 'act-1', title: 'Act I' },
             { id: 'act-2a', title: 'Act IIa' },
             { id: 'act-2b', title: 'Act IIb' },
             { id: 'act-3', title: 'Act III' },
             { id: 'act-4', title: 'Act IV' },
           ];
-        } else {
-          newActs = [];
-        }
-        const newActIds = new Set(newActs.map(a => a.id));
-        return { ...b, activeStructure: presetType, acts: newActs, beats: b.beats.filter(bt => newActIds.has(bt.actId)), lastEdited: new Date().toISOString() };
-      }),
+      const newActIds = new Set(newActs.map((a) => a.id));
+      // Beats of an act that no longer exists move to the closest act instead of being deleted
+      const closestAct: Record<string, string> = {
+        'act-2a': 'act-2',
+        'act-2b': 'act-2',
+        'act-2': 'act-2a',
+        'act-4': 'act-3',
+      };
+      const placeBeat = (actId: string) => {
+        if (newActIds.has(actId)) return actId;
+        const closest = closestAct[actId];
+        if (closest && newActIds.has(closest)) return closest;
+        const oldIndex = Math.max(0, b.acts.findIndex((a) => a.id === actId));
+        return newActs[Math.min(oldIndex, newActs.length - 1)].id;
+      };
+      return {
+        activeStructure: presetType,
+        acts: newActs,
+        beats: b.beats.map((bt) => ({ ...bt, actId: placeBeat(bt.actId) })),
+      };
     })),
 
   addCustomAct: (bookId, title) =>
@@ -398,5 +413,10 @@ export const useAppStore = create<AppState>()(
   }),
   {
     name: 'manuscripta-storage',
+    // Open dialogs belong to one visit and should not reappear after a reload
+    partialize: ({ activeBookId, settingsOpen, lookbookFlyoutId, ...rest }) => {
+      void activeBookId; void settingsOpen; void lookbookFlyoutId;
+      return rest;
+    },
   }
 ));

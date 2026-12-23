@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function SpotifyWidget() {
@@ -12,6 +12,9 @@ export default function SpotifyWidget() {
 
   const [inputUrl, setInputUrl] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  // Load Spotify only when it is first opened. It stays loaded so music keeps playing.
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) setHasOpened(true);
   const [isExpanded, setIsExpanded] = useState(false); // Controls iframe height
 
   // Helper to convert standard spotify URL to embed URL
@@ -50,17 +53,16 @@ export default function SpotifyWidget() {
   };
 
   return (
-    <AnimatePresence>
       <motion.div
         initial={false}
         animate={{ 
           opacity: isOpen ? 1 : 0, 
           y: isOpen ? 0 : 50, 
-          scale: isOpen ? 1 : 0.95,
-          pointerEvents: isOpen ? 'auto' : 'none'
+          scale: isOpen ? 1 : 0.95
         }}
+        inert={!isOpen}
         transition={{ duration: 0.3 }}
-        className="fixed bottom-6 right-6 w-[340px] bg-surface/95 backdrop-blur-xl border border-border-color rounded-2xl shadow-2xl overflow-hidden z-[100] flex flex-col"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 w-[340px] max-w-[calc(100vw-2rem)] bg-surface/95 backdrop-blur-xl border border-border-color rounded-2xl shadow-2xl overflow-hidden z-[100] flex flex-col"
       >
           {/* Header */}
           <div className="px-4 py-3 border-b border-border-color flex items-center justify-between bg-surface/50">
@@ -107,7 +109,7 @@ export default function SpotifyWidget() {
                   Update Player
                 </button>
               </div>
-            ) : (
+            ) : hasOpened && (
               <iframe
                 title="Spotify Embed"
                 style={{ borderRadius: "0 0 16px 16px", transition: "height 0.3s ease", border: 'none' }}
@@ -122,6 +124,5 @@ export default function SpotifyWidget() {
             )}
           </div>
       </motion.div>
-    </AnimatePresence>
   );
 }

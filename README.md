@@ -17,10 +17,12 @@ A web app for writing stories and screenplays. I wanted one place to plan and wr
 - **Timeline:** see the beats in order.
 - **Lookbook:** collect images with tags and notes.
 - **Sandbox:** write down raw ideas before they have a place in the story.
-- **Editor's Desk:** counts sentences, adverbs and passive voice, and estimates the reading time.
+- **Editor's Desk:** counts words, sentences, adverbs and passive voice, finds gaps in the Blueprint, lists repeated words and compares sentence length across the draft.
 - **Focus Music:** a small Spotify player for a playlist of your choice.
 
-Sign in with email and your books are saved in the cloud. Each author can only read and change their own books (Row Level Security in PostgreSQL). Without Supabase keys, the app stores everything in the browser.
+Sign in with email and your books are saved in the cloud. Each author can only read and change their own books (Row Level Security in PostgreSQL). Without Supabase keys, the app stores everything in the browser. Changes made offline are uploaded when the connection returns.
+
+The layout works on phones, tablets and computers.
 
 ## Built with
 

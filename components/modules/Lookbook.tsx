@@ -199,7 +199,7 @@ function FlyoutPanel({
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 80, opacity: 0 }}
       transition={{ type: "spring", damping: 28, stiffness: 300 }}
-      className="w-96 border-l border-border-color bg-sidebar h-full overflow-y-auto shrink-0"
+      className="w-96 max-w-full border-l border-border-color bg-sidebar h-full overflow-y-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-2xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-border-color sticky top-0 bg-sidebar/90 backdrop-blur-sm z-10">
@@ -216,7 +216,8 @@ function FlyoutPanel({
           </button>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-muted hover:text-foreground hover:bg-surface transition-colors duration-300"
+            className="p-1.5 pointer-coarse:p-2.5 rounded-md text-muted hover:text-foreground hover:bg-surface transition-colors duration-300"
+            aria-label="Close"
           >
             <CloseIcon />
           </button>
@@ -338,7 +339,7 @@ function AddReferenceModal({ onClose }: { onClose: () => void }) {
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="relative w-full max-w-md bg-surface border border-border-color rounded-2xl shadow-2xl overflow-hidden"
+        className="relative w-full max-w-md bg-surface border border-border-color rounded-2xl shadow-2xl overflow-y-auto max-h-full"
       >
         <div className="px-6 py-4 border-b border-border-color flex items-center justify-between bg-surface/50">
           <h2 className="text-lg font-semibold text-foreground tracking-tight">Add Visual Reference</h2>
@@ -430,10 +431,10 @@ export default function Lookbook() {
   return (
     <div className="flex h-full relative">
       {/* Main grid */}
-      <div className="flex-1 overflow-y-auto p-8">
+      <div className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8">
         <div className="max-w-5xl mx-auto">
           {/* Header */}
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="mb-8 flex items-end justify-between">
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="mb-6 md:mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="font-serif text-3xl font-semibold text-foreground">The Lookbook</h1>
               <p className="text-sm text-muted mt-1">Visual references and stylistic touchstones</p>
@@ -449,7 +450,7 @@ export default function Lookbook() {
           </motion.div>
 
           {/* Controls */}
-          <div className="mb-8 flex flex-col gap-4">
+          <div className="mb-6 md:mb-8 flex flex-col gap-4">
             <div className="flex items-center gap-4">
               <div className="flex items-center bg-surface border border-border-color rounded-lg p-1 shadow-sm">
                 {(['all', 'visual', 'scripts'] as const).map((type) => (

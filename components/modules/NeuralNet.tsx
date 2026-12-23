@@ -96,6 +96,7 @@ function NeuralCanvas() {
         label: n.label, 
         color: n.color, 
         imageUrl: n.imageUrl, 
+        description: n.description,
         bookId: bookId 
       },
     }));
@@ -123,24 +124,21 @@ function NeuralCanvas() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  const neuralNodesLength = book?.neuralNodes?.length || 0;
-  const neuralEdgesLength = book?.neuralEdges?.length || 0;
-  const prevNodeCount = useRef(neuralNodesLength);
-  const prevEdgeCount = useRef(neuralEdgesLength);
+  // Show every saved change (name, colour, image, notes), not only added or deleted cards.
+  // Existing cards keep their React Flow state, such as size and selection.
+  useEffect(() => {
+    setNodes((current) => {
+      const existing = new Map(current.map((n) => [n.id, n]));
+      return initialNodes.map((n) => ({ ...existing.get(n.id), ...n }));
+    });
+  }, [initialNodes, setNodes]);
 
   useEffect(() => {
-    if (neuralNodesLength !== prevNodeCount.current) {
-      setNodes(initialNodes);
-      prevNodeCount.current = neuralNodesLength;
-    }
-  }, [neuralNodesLength, initialNodes, setNodes]);
-
-  useEffect(() => {
-    if (neuralEdgesLength !== prevEdgeCount.current) {
-      setEdges(initialEdges);
-      prevEdgeCount.current = neuralEdgesLength;
-    }
-  }, [neuralEdgesLength, initialEdges, setEdges]);
+    setEdges((current) => {
+      const selected = new Set(current.filter((e) => e.selected).map((e) => e.id));
+      return initialEdges.map((e) => ({ ...e, selected: selected.has(e.id) }));
+    });
+  }, [initialEdges, setEdges]);
 
   // Handle Drag Stop to persist positions to Zustand
   const onNodeDragStop = useCallback(
@@ -270,12 +268,12 @@ function NeuralCanvas() {
   return (
     <div className="h-full w-full relative flex flex-col">
       {/* Top Header & Add Button */}
-      <div className="absolute top-8 left-8 z-50 pointer-events-none">
+      <div className="absolute top-5 left-5 md:top-8 md:left-8 z-20 pointer-events-none">
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-          <h1 className="font-serif text-3xl font-bold text-foreground tracking-tight drop-shadow-md">
+          <h1 className="font-serif text-3xl font-bold text-foreground tracking-tight">
             Neural Net
           </h1>
-          <p className="mt-1 text-sm text-muted font-sans drop-shadow-sm">
+          <p className="mt-1 text-sm text-muted font-sans">
             Map your story&rsquo;s connective tissue
           </p>
         </motion.div>
@@ -296,11 +294,11 @@ function NeuralCanvas() {
       </div>
 
       {/* Floating Control Overlay (Bottom Left) */}
-      <div className="absolute bottom-8 left-8 z-50 flex items-center gap-2 bg-surface/80 backdrop-blur-md p-2 rounded-xl border border-border-color shadow-lg">
+      <div className="absolute bottom-7 left-5 md:bottom-8 md:left-8 z-20 flex items-center gap-1 sm:gap-2 bg-surface/80 backdrop-blur-md p-2 rounded-xl border border-border-color shadow-lg">
         {/* Auto Sort Button */}
         <button
           onClick={handleAutoSort}
-          className="px-3 h-8 rounded flex items-center gap-2 text-xs font-medium text-accent hover:text-white hover:bg-accent transition-colors border border-accent/30"
+          className="px-3 h-8 whitespace-nowrap rounded flex items-center gap-2 text-xs font-medium text-accent hover:text-white hover:bg-accent transition-colors border border-accent/30"
           title="Auto Layout"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -359,12 +357,14 @@ function NeuralCanvas() {
           deleteKeyCode={['Backspace', 'Delete']}
           fitView
           fitViewOptions={{ padding: 0.2 }}
+          zoomOnDoubleClick={false}
           minZoom={0.1}
           maxZoom={2}
           className="bg-background"
         >
           <Background color="var(--color-muted)" gap={24} size={1} className="opacity-15" />
           <MiniMap 
+            className="max-lg:hidden!"
             pannable
             zoomable
             nodeColor={(n) => n.data?.color as string || '#3b82f6'} 

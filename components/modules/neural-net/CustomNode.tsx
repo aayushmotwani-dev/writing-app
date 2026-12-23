@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
+import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
 import { useAppStore } from "@/store/useAppStore";
 
 interface CustomNodeData {
@@ -15,7 +16,7 @@ interface CustomNodeData {
 
 type CustomNodeType = Node<CustomNodeData, 'custom'>;
 
-export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
+export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeType>) {
   const [isEditing, setIsEditing] = useState(false);
   const [editLabel, setEditLabel] = useState(data.label);
   const [isEditingImage, setIsEditingImage] = useState(false);
@@ -24,6 +25,11 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
   const [editDesc, setEditDesc] = useState(data.description || "");
   const [showColorPicker, setShowColorPicker] = useState(false);
   
+  const handleNameTap = useDoubleTap(() => setIsEditing(true));
+  const handleDescTap = useDoubleTap(() => setIsEditingDesc(true));
+  // On touch screens the buttons belong to the card you tapped, so they cannot be hit by accident
+  const touchButton = selected ? "touch-visible pointer-coarse:w-9 pointer-coarse:h-9" : "pointer-coarse:pointer-events-none";
+
   const bookId = data.bookId;
   const color = data.color;
   const imageUrl = data.imageUrl;
@@ -35,7 +41,7 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
   const updateNodeColor = useAppStore((s) => s.updateNodeColor);
   const updateNodeDescription = useAppStore((s) => s.updateNodeDescription);
 
-  const colors = ["#f59e0b", "#8b5cf6", "#10b981", "#ef4444", "#3b82f6", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b", "#f43f5e"];
+  const colors = ["#f59e0b", "#8b5cf6", "#10b981", "#ef4444", "#3b82f6", "#ec4899", "#6366f1", "#14b8a6", "#64748b", "#f43f5e"];
 
   const [prevData, setPrevData] = useState({ label: data.label, imageUrl: data.imageUrl, description: data.description });
 
@@ -116,8 +122,8 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
           e.stopPropagation();
           removeNeuralNode(bookId, id);
         }}
-        className="absolute -top-3 -right-3 w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center
-                   opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-md hover:bg-red-600 cursor-pointer"
+        className={`${touchButton} absolute -top-3 -right-3 w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center
+                   opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-md hover:bg-red-600 cursor-pointer`}
         title="Delete Node"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -130,8 +136,8 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
       {!imageUrl && !isEditingImage && (
         <button
           onClick={handleAddImage}
-          className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-surface/80 border border-border-color text-muted flex items-center justify-center
-                     opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-sm hover:text-foreground cursor-pointer"
+          className={`${touchButton} absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-surface/80 border border-border-color text-muted flex items-center justify-center
+                     opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-sm hover:text-foreground cursor-pointer`}
           title="Add Image"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -144,8 +150,8 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
 
       {/* Main Card */}
       <div
-        className="bg-surface border-2 rounded-xl shadow-lg flex flex-col group/card relative
-                   hover:shadow-xl transition-shadow duration-300 overflow-hidden"
+        className={`bg-surface border-2 rounded-xl shadow-lg flex flex-col group/card relative
+                   hover:shadow-xl transition-shadow duration-300 ${showColorPicker ? "" : "overflow-hidden"}`}
         style={{
           borderColor: color,
           boxShadow: `0 0 16px ${color}22, 0 4px 12px rgba(0,0,0,0.15)`,
@@ -173,7 +179,7 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
                 if (e.key === "Enter") handleImageSubmit();
                 else if (e.key === "Escape") setIsEditingImage(false);
               }}
-              className="text-xs font-sans text-foreground bg-surface border border-border-color rounded px-2 py-1 w-full outline-none focus:border-accent"
+              className="nodrag nopan text-xs font-sans text-foreground bg-surface border border-border-color rounded px-2 py-1 w-full outline-none focus:border-accent"
             />
           </div>
         ) : imageUrl ? (
@@ -182,7 +188,7 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
             <img src={imageUrl} alt="Node reference" className="w-full h-24 object-cover" />
             <button
               onClick={handleAddImage}
-              className="absolute inset-0 bg-black/50 opacity-0 group-hover/image:opacity-100 flex items-center justify-center transition-opacity text-white"
+              className={`absolute inset-0 bg-black/50 ${selected ? "" : "pointer-coarse:pointer-events-none"} opacity-0 group-hover/image:opacity-100 flex items-center justify-center transition-opacity text-white`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 20h9"></path>
@@ -194,19 +200,19 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
 
         {/* Text Section */}
         <div className="px-4 py-3 flex flex-col gap-2 relative z-10 bg-surface/80 backdrop-blur-sm">
-          <div className="flex items-center gap-2" onDoubleClick={() => setIsEditing(true)}>
+          <div className="flex items-center gap-2" onClick={handleNameTap}>
             <div
-              className="w-2.5 h-2.5 rounded-full flex-shrink-0 cursor-pointer relative"
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0 cursor-pointer relative after:absolute after:-inset-3"
               style={{ backgroundColor: color }}
-              onClick={() => setShowColorPicker(!showColorPicker)}
+              onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
             >
               {/* Color Picker Palette */}
               {showColorPicker && (
-                <div className="absolute top-full left-0 mt-2 bg-surface border border-border-color p-2 rounded-lg shadow-xl grid grid-cols-5 gap-1 z-50">
+                <div className="absolute top-full left-0 mt-2 w-max bg-surface border border-border-color p-2 rounded-lg shadow-xl grid grid-cols-5 gap-1 pointer-coarse:gap-2 z-50">
                   {colors.map(c => (
                     <button
                       key={c}
-                      className="w-4 h-4 rounded-full border border-black/20 hover:scale-110 transition-transform"
+                      className="w-4 h-4 pointer-coarse:w-6 pointer-coarse:h-6 rounded-full border border-black/20 hover:scale-110 transition-transform"
                       style={{ backgroundColor: c }}
                       onClick={(e) => { e.stopPropagation(); updateNodeColor(bookId, id, c); setShowColorPicker(false); }}
                     />
@@ -222,7 +228,7 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
                 onChange={(e) => setEditLabel(e.target.value)}
                 onBlur={handleRenameSubmit}
                 onKeyDown={handleKeyDown}
-                className="text-sm font-sans font-medium text-foreground bg-background/90 border border-accent rounded px-1.5 w-full outline-none"
+                className="nodrag nopan text-sm font-sans font-medium text-foreground bg-background/90 border border-accent rounded px-1.5 w-full outline-none"
               />
             ) : (
               <span className="text-sm font-sans font-medium text-foreground pointer-events-none select-none">
@@ -232,7 +238,7 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
           </div>
           
           {/* Description Section */}
-          <div onDoubleClick={() => setIsEditingDesc(true)} className="mt-1 min-h-[20px]">
+          <div onClick={handleDescTap} className="mt-1 min-h-[20px]">
             {isEditingDesc ? (
               <textarea
                 autoFocus
@@ -243,11 +249,11 @@ export default function CustomNode({ id, data }: NodeProps<CustomNodeType>) {
                   if (e.key === "Escape") { setEditDesc(description || ""); setIsEditingDesc(false); }
                 }}
                 placeholder="Description..."
-                className="text-xs font-sans text-muted bg-background/90 border border-border-color rounded px-1.5 py-1 w-full outline-none focus:border-accent resize-none custom-scrollbar"
+                className="nodrag nopan text-xs font-sans text-muted bg-background/90 border border-border-color rounded px-1.5 py-1 w-full outline-none focus:border-accent resize-none custom-scrollbar"
                 rows={3}
               />
             ) : (
-              <p className={`text-xs font-sans ${description ? 'text-muted' : 'text-muted/30 italic'} select-none`}>
+              <p className={`text-xs font-sans ${description ? 'text-muted' : 'text-muted/60 italic'} select-none`}>
                 {description || "Double-click to add notes..."}
               </p>
             )}
