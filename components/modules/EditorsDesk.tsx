@@ -2,31 +2,19 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useAppStore } from "@/store/useAppStore";
+import { useAppStore, type Book } from "@/store/useAppStore";
+import {
+  checkOutline,
+  countCharacters,
+  findRepeatedWords,
+  getParagraphs,
+  getStats,
+  measurePacing,
+} from "@/lib/analysis";
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
 /* ------------------------------------------------------------------ */
-
-function SparkleIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-      <path d="M20 3v4" />
-      <path d="M22 5h-4" />
-    </svg>
-  );
-}
 
 function ZapIcon() {
   return (
@@ -74,105 +62,154 @@ const actions: ActionDef[] = [
     key: "stakes",
     icon: <ZapIcon />,
     title: "Interrogate Stakes",
-    description: "Analyze dramatic tension and character stakes",
+    description: "Find acts without beats and beats without a description",
   },
   {
     key: "subtext",
     icon: <SearchIcon />,
     title: "Check Subtext",
-    description: "Examine layered meaning and thematic depth",
+    description: "See which words keep returning and who is on the page",
   },
   {
     key: "pacing",
     icon: <BarChartIcon />,
     title: "Pacing Audit",
-    description: "Evaluate narrative rhythm and scene flow",
+    description: "Compare sentence length across your draft",
   },
 ];
 
 /* ------------------------------------------------------------------ */
-/*  Mock responses                                                     */
+/*  Results                                                            */
 /* ------------------------------------------------------------------ */
 
-function StakesResponse() {
+interface ResultProps {
+  book: Book;
+  paragraphs: string[];
+}
+
+function ResultText({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm leading-relaxed text-foreground/80">{children}</p>;
+}
+
+function ResultNote({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-3">
-      <p className="text-sm leading-relaxed text-foreground/80">
-        The protagonist&apos;s internal conflict peaks in Act 2b but the
-        external stakes plateau. Consider raising the antagonist&apos;s threat
-        level to match the emotional trajectory. The midpoint reversal at Scene
-        7 needs a stronger catalyst.
-      </p>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span className="w-2 h-2 rounded-full bg-amber-500" />
-        Confidence: High — based on 7 manuscript paragraphs analyzed
-      </div>
+    <div className="flex items-center gap-2 text-xs text-muted">
+      <span className={`w-2 h-2 rounded-full shrink-0 ${color}`} />
+      {children}
     </div>
   );
 }
 
-function SubtextResponse() {
+function StakesResult({ book }: ResultProps) {
+  const outline = checkOutline(book.acts, book.beats);
+
+  if (outline.totalBeats === 0) {
+    return <ResultText>There are no beats yet. Add them in Blueprint, then check here for gaps.</ResultText>;
+  }
+
+  const gaps = outline.emptyActs.length + outline.beatsWithoutDescription.length;
   return (
     <div className="space-y-3">
-      <p className="text-sm leading-relaxed text-foreground/80">
-        Strong thematic undercurrent of isolation vs. connection. The recurring
-        water imagery effectively mirrors emotional states. Consider deepening
-        the mirror between the protagonist and antagonist — their motivations
-        echo each other but this parallel is currently too subtle.
-      </p>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-        Themes detected: isolation, memory, architecture-as-metaphor
-      </div>
+      <ul className="space-y-1.5">
+        {outline.perAct.map((act) => (
+          <li key={act.id} className="flex justify-between gap-4 text-sm text-foreground/80">
+            <span>{act.title}</span>
+            <span className="tabular-nums text-muted">{act.beats} {act.beats === 1 ? "beat" : "beats"}</span>
+          </li>
+        ))}
+      </ul>
+      {outline.emptyActs.length > 0 && (
+        <ResultText>No beats in: {outline.emptyActs.join(", ")}. What changes for your characters there?</ResultText>
+      )}
+      {outline.beatsWithoutDescription.length > 0 && (
+        <ResultText>
+          Beats without a description: {outline.beatsWithoutDescription.join(", ")}. What is at risk in each one?
+        </ResultText>
+      )}
+      <ResultNote color={gaps ? "bg-amber-500" : "bg-emerald-500"}>
+        {gaps ? `${gaps} ${gaps === 1 ? "gap" : "gaps"} in your Blueprint` : "Every act has beats, and every beat has a description"}
+      </ResultNote>
     </div>
   );
 }
 
-function PacingResponse() {
-  const acts = [
-    { label: "Act 1", pct: 60, color: "bg-blue-500" },
-    { label: "Act 2a", pct: 75, color: "bg-indigo-500" },
-    { label: "Act 2b", pct: 90, color: "bg-violet-500" },
-    { label: "Act 3", pct: 95, color: "bg-amber-500" },
-    { label: "Act 4", pct: 70, color: "bg-rose-500" },
-  ];
+function SubtextResult({ book, paragraphs }: ResultProps) {
+  const names = book.characters.map((c) => c.name);
+  const words = findRepeatedWords(paragraphs, names);
+  const characters = countCharacters(paragraphs, names);
+
+  return (
+    <div className="space-y-4">
+      {words.length > 0 ? (
+        <>
+          <ResultText>These words return most often. Are they a motif, or a habit?</ResultText>
+          <div className="flex flex-wrap gap-2">
+            {words.map(({ word, count }) => (
+              <span key={word} className="px-2.5 py-1 rounded-full border border-border-color bg-surface text-xs text-foreground">
+                {word} <span className="text-muted tabular-nums">{count}</span>
+              </span>
+            ))}
+          </div>
+        </>
+      ) : (
+        <ResultText>No longer word appears three times or more yet.</ResultText>
+      )}
+      {characters.length > 0 && (
+        <ul className="space-y-1.5">
+          {characters.map((c, i) => (
+            <li key={`${c.name}-${i}`} className="flex justify-between gap-4 text-sm text-foreground/80">
+              <span>{c.name}</span>
+              <span className="text-muted text-right">
+                {c.paragraphs > 0 ? `named in ${c.paragraphs} of ${paragraphs.length} paragraphs` : "not clearly named in the draft"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const PART_COLORS = ["bg-blue-500", "bg-indigo-500", "bg-violet-500", "bg-amber-500", "bg-rose-500"];
+
+function PacingResult({ paragraphs }: ResultProps) {
+  const parts = measurePacing(paragraphs);
+  if (parts.length === 0) {
+    return <ResultText>Write at least 10 sentences to see the rhythm of your draft.</ResultText>;
+  }
+
+  const longest = parts.reduce((a, b) => (b.avgSentenceLength > a.avgSentenceLength ? b : a));
+  const shortest = parts.reduce((a, b) => (b.avgSentenceLength < a.avgSentenceLength ? b : a));
 
   return (
     <div className="space-y-4">
       {/* Bar chart */}
       <div className="flex items-end gap-3 h-32">
-        {acts.map((act) => (
-          <div key={act.label} className="flex-1 flex flex-col items-center gap-1.5">
-            <span className="text-[10px] text-muted font-medium">
-              {act.pct}%
-            </span>
+        {parts.map((part, i) => (
+          <div key={part.label} className="flex-1 flex flex-col items-center gap-1.5">
+            <span className="text-[10px] text-muted font-medium tabular-nums">{part.avgSentenceLength.toFixed(1)}</span>
             <motion.div
               initial={{ height: 0 }}
-              animate={{ height: act.pct * 0.85 }}
+              animate={{ height: (part.avgSentenceLength / longest.avgSentenceLength) * 80 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
-              className={`w-full rounded-t-md ${act.color}`}
+              className={`w-full rounded-t-md ${PART_COLORS[i]}`}
             />
-            <span className="text-[10px] text-muted">{act.label}</span>
+            <span className="text-[10px] text-muted">{part.label}</span>
           </div>
         ))}
       </div>
-      <p className="text-sm leading-relaxed text-foreground/80">
-        Overall rhythm is strong. Act 3 climax hits at the right intensity.
-        Consider tightening Act 4 — the denouement lingers 15% longer than
-        optimal.
-      </p>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span className="w-2 h-2 rounded-full bg-violet-500" />
-        Peak intensity at 95% — excellent climactic placement
-      </div>
+      <ResultText>
+        Average words per sentence, with the draft split into five equal parts. {shortest.label} has the shortest
+        sentences and usually reads fastest. {longest.label} has the longest and usually reads slowest.
+      </ResultText>
     </div>
   );
 }
 
-const responses: Record<ActionKey, () => React.ReactNode> = {
-  stakes: StakesResponse,
-  subtext: SubtextResponse,
-  pacing: PacingResponse,
+const results: Record<ActionKey, (props: ResultProps) => React.ReactNode> = {
+  stakes: StakesResult,
+  subtext: SubtextResult,
+  pacing: PacingResult,
 };
 
 /* ------------------------------------------------------------------ */
@@ -187,26 +224,8 @@ export default function EditorsDesk() {
   const [pane, setPane] = useState<Pane>("draft"); // phones show one pane at a time
 
   const manuscript = book?.manuscript;
-  const paragraphs = useMemo(() => {
-    if (!manuscript) return [];
-    // Replace closing paragraph/br tags with newlines to preserve breaks, then strip remaining HTML
-    const withNewlines = manuscript.replace(/<\/(?:p|h[1-6]|li|blockquote|pre)>|<br\s*\/?>/gi, '\n');
-    const plainText = withNewlines.replace(/<[^>]*>?/gm, '');
-    return plainText.split(/\n+/).map(p => p.trim()).filter(Boolean);
-  }, [manuscript]);
-
-  const stats = useMemo(() => {
-    const text = paragraphs.join(" ");
-    const words = text.split(/\s+/).filter(Boolean);
-    const sentences = text.split(/[.!?]+/).filter(Boolean);
-    const avgSentenceLength = sentences.length > 0 ? (words.length / sentences.length).toFixed(1) : "0";
-    return {
-      wordCount: words.length,
-      sentenceCount: sentences.length,
-      avgSentenceLength,
-      readingTime: Math.max(1, Math.ceil(words.length / 250))
-    };
-  }, [paragraphs]);
+  const paragraphs = useMemo(() => getParagraphs(manuscript ?? ""), [manuscript]);
+  const stats = useMemo(() => getStats(paragraphs), [paragraphs]);
 
   const renderAnnotatedText = (text: string) => {
     if (annotationMode === 'none') return text;
@@ -215,7 +234,7 @@ export default function EditorsDesk() {
     let className: string;
 
     if (annotationMode === 'adverbs') {
-      regex = /\b(\w+ly)\b/gi;
+      regex = /\b((?!(?:family|reply|supply|apply|belly|bully|rely|ally|fly|july|lily|jelly|assembly|anomaly|butterfly|holy|ugly|silly)\b)\w+ly)\b/gi;
       className = "bg-amber-500/20 text-amber-700 dark:text-amber-200 border-b border-amber-500/40 rounded px-0.5";
     } else {
       // passive voice
@@ -243,7 +262,7 @@ export default function EditorsDesk() {
     }).catch(() => window.alert("Copying is blocked by the browser."));
   };
 
-  const ResponseComponent = activeAction ? responses[activeAction] : null;
+  const ResultComponent = activeAction ? results[activeAction] : null;
 
   if (!book) {
     return (
@@ -266,7 +285,7 @@ export default function EditorsDesk() {
                 pane === key ? "bg-accent text-white shadow-sm" : "text-muted hover:text-foreground"
               }`}
             >
-              {key === "draft" ? "Draft" : "AI Analysis"}
+              {key === "draft" ? "Draft" : "Analysis"}
             </button>
           ))}
         </div>
@@ -286,8 +305,8 @@ export default function EditorsDesk() {
             </div>
             <div className="flex bg-surface border border-border-color rounded-full p-1 shadow-sm">
               <button onClick={() => setAnnotationMode('none')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'none' ? 'bg-accent text-white' : 'text-muted hover:text-foreground'}`}>Clean</button>
-              <button onClick={() => setAnnotationMode('adverbs')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'adverbs' ? 'bg-amber-500/20 text-amber-400' : 'text-muted hover:text-foreground'}`}>Adverbs</button>
-              <button onClick={() => setAnnotationMode('passive')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'passive' ? 'bg-rose-500/20 text-rose-400' : 'text-muted hover:text-foreground'}`}>Passive</button>
+              <button onClick={() => setAnnotationMode('adverbs')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'adverbs' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400' : 'text-muted hover:text-foreground'}`}>Adverbs</button>
+              <button onClick={() => setAnnotationMode('passive')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'passive' ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400' : 'text-muted hover:text-foreground'}`}>Passive</button>
             </div>
           </div>
 
@@ -306,21 +325,21 @@ export default function EditorsDesk() {
         </div>
       </div>
 
-      {/* Right pane — AI Analysis */}
+      {/* Right pane — Analysis */}
       <div className={`${pane === "analysis" ? "block" : "hidden"} md:block flex-1 min-h-0 md:flex-none w-full md:w-1/2 overflow-y-auto p-5 md:p-8 bg-surface/30`}>
         <div className="max-w-xl mx-auto">
           <div className="flex items-center justify-between gap-4 mb-6 md:mb-8">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-accent">
-                  <SparkleIcon />
+                  <BarChartIcon />
                 </span>
                 <h2 className="font-serif text-2xl font-semibold text-foreground">
-                  AI Analysis
+                  Analysis
                 </h2>
               </div>
               <p className="text-xs text-muted">
-                Structural and thematic feedback
+                Calculated from your draft and Blueprint
               </p>
             </div>
             
@@ -400,9 +419,9 @@ export default function EditorsDesk() {
             })}
           </div>
 
-          {/* AI response */}
+          {/* Result */}
           <AnimatePresence mode="wait">
-            {activeAction && ResponseComponent && (
+            {activeAction && ResultComponent && (
               <motion.div
                 key={activeAction}
                 initial={{ opacity: 0, y: 12 }}
@@ -417,7 +436,7 @@ export default function EditorsDesk() {
                   </span>
                   <span className="flex-1 h-px bg-border-color" />
                 </div>
-                <ResponseComponent />
+                <ResultComponent book={book} paragraphs={paragraphs} />
               </motion.div>
             )}
           </AnimatePresence>
