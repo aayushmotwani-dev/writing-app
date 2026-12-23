@@ -135,6 +135,14 @@ function CharacterCard({ character }: { character: Character }) {
   );
 }
 
+/* Manuscripts without HTML, such as the examples, need one <p> per paragraph.
+   Otherwise the editor joins the whole text into a single paragraph. */
+function toEditorHtml(text: string): string {
+  if (!text || /<[a-z][^>]*>/i.test(text)) return text;
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped.split(/\n+/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p}</p>`).join("");
+}
+
 /* ------------------------------------------------------------------ */
 /*  Typewriter Component                                               */
 /* ------------------------------------------------------------------ */
@@ -204,7 +212,7 @@ export default function Typewriter() {
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Focus.configure({ className: 'has-focus', mode: 'all' })
     ],
-    content: book?.manuscript || "",
+    content: toEditorHtml(book?.manuscript || ""),
     onUpdate: handleUpdate,
     editorProps: {
       attributes: {
@@ -262,7 +270,7 @@ export default function Typewriter() {
     if (!editor || manuscript === undefined || pendingRef.current) return;
     if (manuscript === lastTextRef.current) return;
     lastTextRef.current = manuscript;
-    editor.commands.setContent(manuscript, { emitUpdate: false });
+    editor.commands.setContent(toEditorHtml(manuscript), { emitUpdate: false });
   }, [manuscript, editor]);
 
   // Decoupled word counter
