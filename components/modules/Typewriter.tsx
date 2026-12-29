@@ -147,7 +147,11 @@ function toEditorHtml(text: string): string {
 /*  Typewriter Component                                               */
 /* ------------------------------------------------------------------ */
 
-export default function Typewriter() {
+interface TypewriterProps {
+  sessionWords?: (count: number) => number;
+}
+
+export default function Typewriter({ sessionWords }: TypewriterProps) {
   const book = useAppStore((s) => s.getActiveBook());
   const updateTypewriterText = useAppStore((s) => s.updateTypewriterText);
   const focusMode = useAppStore((s) => s.focusMode);
@@ -274,7 +278,7 @@ export default function Typewriter() {
   }, [manuscript, editor]);
 
   // Decoupled word counter
-  const [wordCount, setWordCount] = useState(0);
+  const [{ wordCount, added }, setCounts] = useState({ wordCount: 0, added: 0 });
   const counterTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -282,7 +286,8 @@ export default function Typewriter() {
     
     const compute = () => {
       const text = editor.getText();
-      setWordCount(text.split(/\s+/).filter(Boolean).length);
+      const wordCount = text.split(/\s+/).filter(Boolean).length;
+      setCounts({ wordCount, added: sessionWords?.(wordCount) ?? 0 });
     };
     compute();
 
@@ -296,7 +301,7 @@ export default function Typewriter() {
       editor.off('update', handleUpdate);
       if (counterTimeoutRef.current) clearTimeout(counterTimeoutRef.current);
     };
-  }, [editor]);
+  }, [editor, sessionWords, manuscript]);
 
   // Typewriter Scroll Mode
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -338,8 +343,9 @@ export default function Typewriter() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [focusMode, toggleFocusMode]);
 
+  const goal = editorSettings.sessionGoal;
   // Reading Time
-  const readingTime = Math.max(1, Math.ceil(wordCount / 200));
+  const readingTime = Math.ceil(wordCount / 200);
 
   if (!book) {
     return (
@@ -405,7 +411,7 @@ export default function Typewriter() {
 
             <motion.span layout className="tabular-nums">
               <span className="font-medium text-foreground/60">{wordCount.toLocaleString()}</span>
-              {editorSettings.sessionGoal > 0 ? <> / {editorSettings.sessionGoal.toLocaleString()}<span className="max-[430px]:hidden"> words</span></> : ' words'}
+              <span className="max-[380px]:hidden"> words</span>
             </motion.span>
             <span className="max-sm:hidden w-px h-3 bg-border-color" />
             <motion.span layout className="max-sm:hidden tabular-nums">
@@ -413,6 +419,19 @@ export default function Typewriter() {
             </motion.span>
           </div>
         </div>
+
+        {!focusMode && goal > 0 && (
+          <div className="flex items-center gap-3 bg-surface px-4 py-2 text-xs text-muted border-b border-border-color tabular-nums">
+            <span>{added >= goal ? "Goal reached" : "Session"}</span>
+            <progress
+              aria-label="Session word goal"
+              className="flex-1 min-w-0 h-1.5 rounded-full overflow-hidden accent-accent"
+              value={Math.min(added, goal)}
+              max={goal}
+            />
+            <span>{added.toLocaleString()} / {goal.toLocaleString()} words</span>
+          </div>
+        )}
 
         {/* Manuscript Editor */}
         <div

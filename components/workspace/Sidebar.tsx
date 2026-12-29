@@ -1,5 +1,6 @@
 "use client";
 
+import { manuscriptWords } from "@/lib/analysis";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -341,7 +342,7 @@ export default function Sidebar() {
           <div className="flex items-center justify-between px-2 py-1.5">
             <span className="text-[10px] font-sans uppercase tracking-widest text-muted">Session</span>
             <span className="text-[11px] font-mono text-accent font-medium">
-              {(activeBook.manuscript ? activeBook.manuscript.replace(/<[^>]*>?/gm, '').split(/\s+/).filter(Boolean).length : 0).toLocaleString()} words
+              {manuscriptWords(activeBook.manuscript || "").toLocaleString()} words
             </span>
           </div>
         )}

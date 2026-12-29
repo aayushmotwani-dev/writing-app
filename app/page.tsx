@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
+import { manuscriptWords } from "@/lib/analysis";
 import BookCard from "@/components/library/BookCard";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -27,9 +28,17 @@ export default function LibraryPage() {
 
   const genres = useMemo(() => Array.from(new Set(books.map(b => b.genre).filter(Boolean))), [books]);
 
+  const latest = useMemo(() => books.reduce<typeof books[number] | undefined>(
+    (current, book) => !current || Date.parse(book.lastEdited) > Date.parse(current.lastEdited) ? book : current,
+    undefined
+  ), [books]);
+  const counts = useMemo(() => new Map(books.map(book => [book.id, manuscriptWords(book.manuscript || "")])), [books]);
+  const query = searchQuery.trim().toLowerCase();
+  const filtering = query || genreFilter;
+
   const filteredBooks = useMemo(() => {
     return books
-      .filter(b => b.title.toLowerCase().includes(searchQuery.toLowerCase()))
+      .filter(b => [b.title, b.genre].some(field => field?.toLowerCase().includes(query)))
       .filter(b => genreFilter ? b.genre === genreFilter : true)
       .sort((a, b) => {
         if (sortOption === "edited") {
@@ -38,7 +47,7 @@ export default function LibraryPage() {
           return a.title.localeCompare(b.title);
         }
       });
-  }, [books, searchQuery, genreFilter, sortOption]);
+  }, [books, query, genreFilter, sortOption]);
 
   const { user, signOut, syncStatus, isConfigured } = useAuth();
 
@@ -114,39 +123,11 @@ export default function LibraryPage() {
           </div>
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-12 flex flex-col items-center text-center">
-          {/* Logo / Title */}
-          <motion.h1
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="font-serif text-5xl md:text-6xl font-bold text-foreground tracking-tight"
-          >
-            Manuscripta
-          </motion.h1>
-
-          {/* Decorative flourish */}
-          <motion.div
-            initial={{ opacity: 0, scaleX: 0 }}
-            animate={{ opacity: 1, scaleX: 1 }}
-            transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="flex items-center gap-3 mt-4"
-          >
-            <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/40" />
-            <svg width="12" height="12" viewBox="0 0 12 12" className="text-accent/40"><path d="M6 0L7.5 4.5L12 6L7.5 7.5L6 12L4.5 7.5L0 6L4.5 4.5Z" fill="currentColor"/></svg>
-            <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/40" />
-          </motion.div>
-
-          {/* Subtitle */}
-          <motion.p
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 font-sans text-sm md:text-base text-muted tracking-[0.15em] sm:tracking-[0.2em] uppercase"
-          >
-            Your Cinematic Writing Studio
-          </motion.p>
-
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 py-7 sm:py-10 flex flex-wrap gap-5 items-center justify-between">
+          <div>
+            <p className="text-[10px] tracking-[0.24em] uppercase text-muted mb-1">Writing studio</p>
+            <h1 className="font-serif text-4xl sm:text-5xl font-bold tracking-tight">Manuscripta</h1>
+          </div>
           {/* New Book button */}
           <motion.button
             onClick={handleNewBook}
@@ -155,7 +136,7 @@ export default function LibraryPage() {
             transition={{ duration: 0.5, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            className="mt-8 inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-foreground text-background font-sans font-medium text-sm transition-colors hover:opacity-90 cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-accent text-white font-sans font-medium text-sm transition-colors hover:opacity-90 cursor-pointer shadow-sm"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -178,13 +159,31 @@ export default function LibraryPage() {
 
 
 
+      {mounted && latest && !filtering && (
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 mt-7">
+          <Link
+            href={`/workspace/${latest.id}`}
+            onNavigate={() => useAppStore.getState().setActiveModule("typewriter")}
+            className="group flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-color border-l-4 border-l-accent bg-gradient-to-r from-accent/10 to-surface px-5 sm:px-7 py-5 hover:shadow-elevated focus-visible:outline-accent"
+          >
+            <div className="min-w-0">
+              <p className="text-xs text-muted mb-1">Last edited · {counts.get(latest.id)?.toLocaleString()} words</p>
+              <h2 className="font-serif font-semibold text-2xl truncate">{latest.title}</h2>
+            </div>
+            <span className="text-sm font-medium text-foreground group-hover:underline underline-offset-4">Continue writing →</span>
+          </Link>
+        </section>
+      )}
+
       {/* ── Library Toolbar ─────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="flex-1 w-full max-w-md relative">
+        <h2 className="font-serif text-2xl self-start md:self-center">Library <span aria-live="polite" className="text-sm font-sans text-muted">{mounted && filteredBooks.length}</span></h2>
+        <div className="flex-1 w-full md:max-w-md relative">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input 
-            type="text"
-            placeholder="Search manuscripts..."
+            type="search"
+            aria-label="Search by title or genre"
+            placeholder="Search by title or genre"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             suppressHydrationWarning
@@ -193,8 +192,9 @@ export default function LibraryPage() {
         </div>
         
         <div className="flex items-center justify-between gap-3 md:gap-4 w-full md:w-auto">
-          {genres.length > 0 && (
+          {mounted && genres.length > 0 && (
             <select
+              aria-label="Filter by genre"
               value={genreFilter || ""}
               onChange={(e) => setGenreFilter(e.target.value || null)}
               suppressHydrationWarning
@@ -207,12 +207,14 @@ export default function LibraryPage() {
 
           <div className="flex items-center bg-surface border border-border-color rounded-lg p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] shrink-0">
             <button
+              aria-pressed={sortOption === "edited"}
               onClick={() => setSortOption("edited")}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${sortOption === 'edited' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-foreground'}`}
             >
               Recent
             </button>
             <button
+              aria-pressed={sortOption === "alphabetical"}
               onClick={() => setSortOption("alphabetical")}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${sortOption === 'alphabetical' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-foreground'}`}
             >
@@ -232,7 +234,7 @@ export default function LibraryPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-5 gap-y-10 sm:gap-x-8 sm:gap-y-16 items-end pb-8">
             {filteredBooks.map((book, index) => (
               <div key={book.id} className="relative group/shelf">
-                <BookCard book={book} index={index} />
+                <BookCard wordCount={counts.get(book.id) ?? 0} book={book} index={index} />
                 {/* Individual shelf line under each book */}
                 <div className="absolute -bottom-2 -inset-x-4 h-2 bg-border-color/50 rounded-full blur-[1px] -z-10 opacity-50 dark:opacity-20" />
               </div>
@@ -268,6 +270,12 @@ export default function LibraryPage() {
             <p className="mt-1 font-sans text-sm text-muted">
               {books.length > 0 ? "Try another search or genre" : "Create your first manuscript to begin"}
             </p>
+            {filtering && (
+              <button className="mt-4 text-sm underline underline-offset-4" onClick={() => {
+                setSearchQuery("");
+                setGenreFilter(null);
+              }}>Clear filters</button>
+            )}
             {books.length === 0 && <button
               onClick={loadExampleBooks}
               className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface border border-border-color text-sm font-medium text-muted hover:text-foreground hover:border-accent/50 transition-all duration-300 shadow-sm"

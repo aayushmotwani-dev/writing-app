@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -27,6 +28,13 @@ const modules: Record<ModuleType, React.ComponentType> = {
 
 export default function ModuleRenderer() {
   const { bookId } = useParams<{ bookId: string }>();
+  const session = useRef<{ id: string; baseline: number } | null>(null);
+  const sessionWords = useCallback((count: number) => {
+    if (session.current?.id !== bookId) {
+      session.current = { id: bookId, baseline: count };
+    }
+    return Math.max(0, count - session.current.baseline);
+  }, [bookId]);
   const mounted = useMounted();
   const activeModule = useAppStore((s) => s.activeModule);
   const activeBookId = useAppStore((s) => s.activeBookId);
@@ -66,7 +74,9 @@ export default function ModuleRenderer() {
           transition={{ duration: 0.3, ease: "easeInOut" }}
           className="h-full"
         >
-          {ActiveComponent ? <ActiveComponent /> : null}
+          {activeModule === "typewriter"
+            ? <Typewriter key={bookId} sessionWords={sessionWords} />
+            : <ActiveComponent />}
         </motion.div>
       </AnimatePresence>
     </div>

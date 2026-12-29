@@ -13,9 +13,10 @@ import { deleteBookFromCloud } from "@/lib/supabase/syncService";
 interface BookCardProps {
   book: Book;
   index: number;
+  wordCount: number;
 }
 
-export default function BookCard({ book, index }: BookCardProps) {
+export default function BookCard({ book, index, wordCount }: BookCardProps) {
   const router = useRouter();
   const deleteBook = useAppStore((s) => s.deleteBook);
   const renameBook = useAppStore((s) => s.renameBook);
@@ -56,9 +57,6 @@ export default function BookCard({ book, index }: BookCardProps) {
     day: "numeric",
     year: "numeric",
   });
-
-  const wordCount = book.manuscript ? book.manuscript.replace(/<[^>]*>?/gm, '').split(/\s+/).filter(Boolean).length : 0;
-  const progressPercent = Math.min(100, (wordCount / 50000) * 100);
 
   // Genre-based spine color
   const genreColors: Record<string, string> = {
@@ -118,6 +116,12 @@ export default function BookCard({ book, index }: BookCardProps) {
           background: getCover(book)
         }}
       >
+        {!isEditing && !showConfirmDelete && (
+          <button
+            aria-label={`Open ${book.title}`}
+            className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+          />
+        )}
         {/* Colored genre spine */}
         <div 
           className="absolute left-0 top-0 bottom-0 w-1 z-20"
@@ -170,7 +174,6 @@ export default function BookCard({ book, index }: BookCardProps) {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-60 group-hover:opacity-100 transition-opacity"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>
                     Rename
                   </div>
-                  <span className="text-[10px] text-muted font-sans font-medium tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">⌘R</span>
                 </button>
                 <button
                   onClick={(e) => {
@@ -184,7 +187,6 @@ export default function BookCard({ book, index }: BookCardProps) {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-60 group-hover:opacity-100 transition-opacity"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                     Duplicate
                   </div>
-                  <span className="text-[10px] text-muted font-sans font-medium tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">⌘D</span>
                 </button>
                 <div className="h-px bg-border-color/50 my-1 mx-1" />
                 <button
@@ -199,7 +201,6 @@ export default function BookCard({ book, index }: BookCardProps) {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-60 group-hover:opacity-100 transition-opacity"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                     Delete
                   </div>
-                  <span className="text-[10px] text-red-500/50 font-sans font-medium tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">⌘⌫</span>
                 </button>
               </motion.div>
             )}
@@ -289,10 +290,6 @@ export default function BookCard({ book, index }: BookCardProps) {
               <span className="w-px h-2.5 bg-white/25" />
               <span>{formattedDate}</span>
             </div>
-          </div>
-          {/* Thin progress bar */}
-          <div className="w-full h-0.5 bg-white/20 rounded-full overflow-hidden">
-            <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${progressPercent}%`, backgroundColor: 'rgba(255,255,255,0.8)' }} />
           </div>
         </div>
       </motion.div>

@@ -184,13 +184,17 @@ export default function SettingsModal() {
 
               {/* Session Goal */}
               <div className="space-y-3">
-                <label className="text-sm font-medium text-foreground">Session Word Goal</label>
+                <label htmlFor="session-goal" className="text-sm font-medium text-foreground">Session Word Goal</label>
                 <input 
                   type="number" 
+                  id="session-goal"
+                  min={0}
+                  aria-describedby="goal-help"
                   value={editorSettings.sessionGoal} 
-                  onChange={(e) => updateEditorSettings({ sessionGoal: parseInt(e.target.value) || 0 })}
+                  onChange={(e) => updateEditorSettings({ sessionGoal: Math.max(0, parseInt(e.target.value) || 0) })}
                   className="w-full bg-background border border-border-color rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-accent"
                 />
+                <p id="goal-help" className="text-xs text-muted">Counts net words added since opening the editor. Reopening the workspace resets progress. Set to 0 to hide.</p>
               </div>
 
               {/* Focus Mode Intensity */}

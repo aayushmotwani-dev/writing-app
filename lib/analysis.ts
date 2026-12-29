@@ -35,6 +35,10 @@ export function getParagraphs(manuscript: string): string[] {
     .filter(Boolean);
 }
 
+export function manuscriptWords(manuscript: string) {
+  return getParagraphs(manuscript).reduce((sum, p) => sum + p.split(/\s+/).length, 0);
+}
+
 export interface TextStats {
   wordCount: number;
   sentenceCount: number;
