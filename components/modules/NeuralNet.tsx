@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo, useCallback, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
 import { useAppStore, type NeuralNode, type NeuralEdge } from "@/store/useAppStore";
 import dagre from "dagre";
 import {
   ReactFlow,
-  Background,
   useNodesState,
   useEdgesState,
   Connection,
@@ -20,6 +18,9 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import Icon from "@/components/ui/Icon";
+import ModuleHeader from "@/components/ui/ModuleHeader";
+import { play } from "@/lib/sound";
 import CustomNode from "./neural-net/CustomNode";
 import CustomEdge from "./neural-net/CustomEdge";
 
@@ -40,11 +41,11 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[]) => {
   
   // TB = Top to Bottom layout.
   // Add some spacing between nodes
-  dagreGraph.setGraph({ rankdir: "TB", nodesep: 200, ranksep: 250 });
+  dagreGraph.setGraph({ rankdir: "TB", nodesep: 130, ranksep: 170 });
 
   nodes.forEach((node) => {
     // Estimated width and height of our custom cards
-    dagreGraph.setNode(node.id, { width: 180, height: 140 });
+    dagreGraph.setNode(node.id, { width: 224, height: 170 });
   });
 
   edges.forEach((edge) => {
@@ -59,8 +60,8 @@ const getLayoutedElements = (nodes: Node[], edges: Edge[]) => {
       ...node,
       position: {
         // We shift by half the width/height because dagre calculates the center
-        x: nodeWithPosition.x - 90,
-        y: nodeWithPosition.y - 70,
+        x: nodeWithPosition.x - 112,
+        y: nodeWithPosition.y - 85,
       },
     };
   });
@@ -79,12 +80,12 @@ function NeuralCanvas() {
   const updateNodePosition = useAppStore((s) => s.updateNodePosition);
   const addNeuralNode = useAppStore((s) => s.addNeuralNode);
   const addNeuralEdge = useAppStore((s) => s.addNeuralEdge);
-  const removeNeuralEdge = useAppStore((s) => s.removeNeuralEdge);
-  const removeNeuralNode = useAppStore((s) => s.removeNeuralNode);
+  const removeFromNet = useAppStore((s) => s.removeFromNet);
   const updateNeuralEdge = useAppStore((s) => s.updateNeuralEdge);
   const setNeuralNodes = useAppStore((s) => s.setNeuralNodes);
 
-  const { zoomIn, zoomOut, fitView, screenToFlowPosition } = useReactFlow();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const { zoomIn, zoomOut, fitView, screenToFlowPosition, flowToScreenPosition } = useReactFlow();
 
   // Map Zustand state to React Flow state
   const initialNodes: Node[] = useMemo(() => {
@@ -110,14 +111,12 @@ function NeuralCanvas() {
       sourceHandle: e.sourceHandle,
       targetHandle: e.targetHandle,
       type: "custom",
-      animated: true,
       reconnectable: true,
       data: {
         label: e.label,
         bookId: bookId,
         controlPoint: e.controlPoint,
       },
-      style: { strokeWidth: 2, stroke: "var(--color-accent)" },
     }));
   }, [book?.neuralEdges, bookId]);
 
@@ -159,6 +158,7 @@ function NeuralCanvas() {
         targetHandle: params.targetHandle,
       };
       addNeuralEdge(bookId, newEdge);
+      play("click", useAppStore.getState().soundOn);
     },
     [bookId, addNeuralEdge]
   );
@@ -191,43 +191,42 @@ function NeuralCanvas() {
     (_: MouseEvent | TouchEvent, edge: Edge) => {
       if (!edgeReconnectSuccessful.current) {
         setEdges((eds) => eds.filter((e) => e.id !== edge.id));
-        removeNeuralEdge(bookId, edge.id);
+        removeFromNet(bookId, [], [edge.id]);
       }
       edgeReconnectSuccessful.current = true;
     },
-    [bookId, removeNeuralEdge, setEdges]
+    [bookId, removeFromNet, setEdges]
   );
 
-  const onEdgesDelete = useCallback(
-    (deletedEdges: Edge[]) => {
-      for (const edge of deletedEdges) {
-        removeNeuralEdge(bookId, edge.id);
-      }
-    },
-    [bookId, removeNeuralEdge]
-  );
-
-  const onNodesDelete = useCallback(
-    (deletedNodes: Node[]) => {
-      for (const node of deletedNodes) {
-        removeNeuralNode(bookId, node.id);
-      }
-    },
-    [bookId, removeNeuralNode]
+  // Cards and the lines that hang on them go together, so one Undo brings all of them back
+  const onDelete = useCallback(
+    ({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) => removeFromNet(bookId, nodes.map((n) => n.id), edges.map((e) => e.id)),
+    [bookId, removeFromNet]
   );
 
   const handleAddNode = () => {
     const colors = ["#f59e0b", "#8b5cf6", "#10b981", "#ef4444", "#3b82f6", "#ec4899"];
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-    
+    const box = canvasRef.current!.getBoundingClientRect();
+    const center = screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+    // Take the free place closest to the middle: walk around it in growing circles
+    const isTaken = (x: number, y: number) => nodes.some((n) => Math.abs(n.position.x - x) < 250 && Math.abs(n.position.y - y) < (n.measured?.height ?? 90) / 2 + 80);
+    let x = center.x - 112, y = center.y - 45;
+    for (let i = 1; i < 400 && isTaken(x, y); i++) {
+      x = center.x - 112 + Math.cos(i * 0.7) * i * 9;
+      y = center.y - 45 + Math.sin(i * 0.7) * i * 6;
+    }
+
     const newNode: NeuralNode = {
       id: `node-${crypto.randomUUID()}`,
       label: "New Node",
-      x: center.x,
-      y: center.y,
+      x,
+      y,
       color: colors[Math.floor(Math.random() * colors.length)],
     };
     addNeuralNode(bookId, newNode);
+    // Show the whole map if the free place is outside the picture
+    const corner = flowToScreenPosition({ x, y }), end = flowToScreenPosition({ x: x + 224, y: y + 90 });
+    if (corner.x < box.left || corner.y < box.top || end.x > box.right || end.y > box.bottom) setTimeout(() => fitView({ duration: 500, padding: 0.2 }), 60);
   };
 
   const handleAutoSort = () => {
@@ -265,78 +264,31 @@ function NeuralCanvas() {
     );
   }
 
+  const control = (label: string, icon: "plus" | "minus" | "fit", run: () => void) => (
+    <button onClick={run} aria-label={label} title={label} className="icon-btn h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11"><Icon name={icon} size={17} /></button>
+  );
+
   return (
-    <div className="h-full w-full relative flex flex-col">
-      {/* Top Header & Add Button */}
-      <div className="absolute top-5 left-5 md:top-8 md:left-8 z-20 pointer-events-none">
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-          <h1 className="font-serif text-3xl font-bold text-foreground tracking-tight">
-            Neural Net
-          </h1>
-          <p className="mt-1 text-sm text-muted font-sans">
-            Map your story&rsquo;s connective tissue
-          </p>
-        </motion.div>
-        
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.15 }} className="mt-4 pointer-events-auto">
-          <button
-            onClick={handleAddNode}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg
-                       bg-surface/80 backdrop-blur-md border border-border-color shadow-sm text-foreground text-sm font-sans font-medium
-                       hover:bg-surface hover:border-accent/50 transition-all duration-300 cursor-pointer"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New Node
-          </button>
-        </motion.div>
+    <div className="flex h-full flex-col">
+      <div className="z-10 px-5 pb-4 pt-7 md:px-9 md:pt-9">
+        <ModuleHeader title="Neural Net" subtitle="Map your story&rsquo;s connective tissue">
+          <button onClick={handleAutoSort} disabled={nodes.length < 2} className="btn" title="Auto Layout"><Icon name="sort" size={16} /> Auto Sort</button>
+          <button onClick={handleAddNode} className="btn btn-main"><Icon name="plus" size={16} /> New Node</button>
+        </ModuleHeader>
       </div>
 
-      {/* Floating Control Overlay (Bottom Left) */}
-      <div className="absolute bottom-7 left-5 md:bottom-8 md:left-8 z-20 flex items-center gap-1 sm:gap-2 bg-surface/80 backdrop-blur-md p-2 rounded-xl border border-border-color shadow-lg">
-        {/* Auto Sort Button */}
-        <button
-          onClick={handleAutoSort}
-          className="px-3 h-8 whitespace-nowrap rounded flex items-center gap-2 text-xs font-medium text-accent hover:text-white hover:bg-accent transition-colors border border-accent/30"
-          title="Auto Layout"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
-          Auto Sort
-        </button>
-        <div className="w-px h-5 bg-border-color mx-1"></div>
-        <button
-          onClick={() => zoomIn({ duration: 300 })}
-          className="w-8 h-8 rounded flex items-center justify-center text-muted hover:text-foreground hover:bg-background transition-colors"
-          title="Zoom In"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        </button>
-        <button
-          onClick={() => zoomOut({ duration: 300 })}
-          className="w-8 h-8 rounded flex items-center justify-center text-muted hover:text-foreground hover:bg-background transition-colors"
-          title="Zoom Out"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        </button>
-        <div className="w-px h-5 bg-border-color mx-1"></div>
-        <button
-          onClick={() => fitView({ duration: 500, padding: 0.2 })}
-          className="w-8 h-8 rounded flex items-center justify-center text-muted hover:text-foreground hover:bg-background transition-colors"
-          title="Center Canvas"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
-        </button>
-        <div className="w-px h-5 bg-border-color mx-1"></div>
-      </div>
-
-      {/* React Flow Canvas */}
-      <div className="flex-1 w-full h-full">
+      <div ref={canvasRef} className="film relative min-h-0 flex-1 border-t border-border-color">
+        <div className="panel absolute bottom-4 left-4 z-20 flex items-center p-1 md:bottom-6 md:left-6">
+          {control("Zoom In", "plus", () => zoomIn({ duration: 300 }))}
+          {control("Zoom Out", "minus", () => zoomOut({ duration: 300 }))}
+          {control("Center Canvas", "fit", () => fitView({ duration: 500, padding: 0.2 }))}
+        </div>
+        {nodes.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
+            <p className="font-serif text-2xl">Nothing is connected yet.</p>
+            <p className="mt-2 max-w-sm text-sm text-muted">Add a node for a person, a place or an idea. Then drag from its edge to another node to connect them.</p>
+          </div>
+        )}
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -347,8 +299,7 @@ function NeuralCanvas() {
           onReconnect={onReconnect}
           onReconnectStart={onReconnectStart}
           onReconnectEnd={onReconnectEnd}
-          onEdgesDelete={onEdgesDelete}
-          onNodesDelete={onNodesDelete}
+          onDelete={onDelete}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           nodesConnectable={true}
@@ -360,16 +311,15 @@ function NeuralCanvas() {
           zoomOnDoubleClick={false}
           minZoom={0.1}
           maxZoom={2}
-          className="bg-background"
+          className="bg-transparent!"
         >
-          <Background color="var(--color-muted)" gap={24} size={1} className="opacity-15" />
           <MiniMap 
             className="max-lg:hidden!"
             pannable
             zoomable
             nodeColor={(n) => n.data?.color as string || '#3b82f6'} 
-            maskColor="rgba(0,0,0,0.5)"
-            style={{ backgroundColor: 'var(--color-surface)', borderRadius: '8px', border: '1px solid var(--color-border)' }}
+            maskColor="color-mix(in srgb, var(--background) 65%, transparent)"
+            style={{ backgroundColor: "var(--surface)", borderRadius: 12, border: "1px solid var(--border-color)", overflow: "hidden" }}
           />
         </ReactFlow>
       </div>

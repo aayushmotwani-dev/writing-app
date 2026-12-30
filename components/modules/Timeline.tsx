@@ -1,219 +1,112 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useAppStore, type BeatCard } from "@/store/useAppStore";
+import Icon from "@/components/ui/Icon";
+import Modal from "@/components/ui/Modal";
+import ModuleHeader from "@/components/ui/ModuleHeader";
+import { STATUS, StatusStamp, TagEditor } from "./BeatParts";
 
-export default function Timeline() {
-  const book = useAppStore((s) => s.getActiveBook());
+function BeatDialog({ beat, bookId, onClose }: { beat: BeatCard; bookId: string; onClose: () => void }) {
   const updateBeatCard = useAppStore((s) => s.updateBeatCard);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
-  
-  const [editingBeat, setEditingBeat] = useState<BeatCard | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editDesc, setEditDesc] = useState("");
+  const setJumpTo = useAppStore((s) => s.setJumpTo);
+  const [title, setTitle] = useState(beat.title);
+  const [description, setDescription] = useState(beat.description);
+  const [status, setStatus] = useState(beat.status);
+  const [tags, setTags] = useState(beat.tags);
 
-  if (!book) {
-    return (
-      <div className="flex h-full items-center justify-center text-muted">
-        No active book selected.
-      </div>
-    );
-  }
-
-  const handleEditOpen = (beat: BeatCard) => {
-    setEditingBeat(beat);
-    setEditTitle(beat.title);
-    setEditDesc(beat.description);
-  };
-
-  const handleEditSave = () => {
-    if (editingBeat) {
-      updateBeatCard(book.id, editingBeat.id, {
-        title: editTitle,
-        description: editDesc,
-      });
-      setEditingBeat(null);
-    }
-  };
-
-  const getStatusColor = (status?: string) => {
-    switch (status) {
-      case "final": return "bg-emerald-500";
-      case "revised": return "bg-blue-500";
-      case "draft":
-      default:
-        return "bg-amber-500";
-    }
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateBeatCard(bookId, beat.id, { title, description, status, tags });
+    onClose();
   };
 
   return (
-    <div className="h-full w-full flex flex-col bg-background overflow-hidden relative">
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-6 md:px-8 md:pt-8 pb-4 shrink-0">
-        <div>
-          <h1 className="font-serif text-3xl font-bold text-foreground tracking-tight">
-            Timeline
-          </h1>
-          <p className="mt-1 text-sm text-muted font-sans">
-            Chronological narrative overview
-          </p>
+    <Modal title="Edit Timeline Beat" onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        <label className="block"><span className="label">Title</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className="field" /></label>
+        <label className="block"><span className="label">Description</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} className="field resize-none" /></label>
+        <div className="slip flex items-center justify-between gap-3 px-3 py-2.5">
+          <TagEditor tags={tags} onChange={setTags} />
+          <StatusStamp status={status} onChange={setStatus} />
         </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button type="button" onClick={() => { onClose(); setJumpTo(beat.id); setActiveModule("blueprint"); }} className="btn btn-quiet mr-auto px-2!"><Icon name="blueprint" size={16} /> Open in Blueprint</button>
+          <button type="button" onClick={onClose} className="btn btn-quiet">Cancel</button>
+          <button type="submit" className="btn btn-main">Save Changes</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export default function Timeline() {
+  const book = useAppStore((s) => s.getActiveBook());
+  const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  if (!book) return <div className="flex h-full items-center justify-center text-muted">No active book selected.</div>;
+
+  const editingBeat = book.beats.find((b) => b.id === editing);
+  const acts = book.acts.map((act) => ({ act, beats: book.beats.filter((b) => b.actId === act.id) })).filter(({ beats }) => beats.length > 0);
+  const total = acts.reduce((sum, { beats }) => sum + beats.length, 0);
+  // Running number of the first beat of every act
+  const firstOf = acts.map((_, i) => acts.slice(0, i).reduce((sum, { beats }) => sum + beats.length, 0));
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="shrink-0 px-5 pt-7 md:px-9 md:pt-9">
+        <ModuleHeader title="Timeline" subtitle="Chronological narrative overview">
+          <ul className="flex gap-4 text-sm text-muted">
+            {(Object.keys(STATUS) as (keyof typeof STATUS)[]).map((status) => (
+              <li key={status} className="flex items-center gap-2 capitalize">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS[status].lamp }} />{status} {book.beats.filter((b) => (b.status || "draft") === status).length}
+              </li>
+            ))}
+          </ul>
+        </ModuleHeader>
       </div>
 
-      {/* Horizontal Timeline Container */}
-      <div className="flex-1 overflow-auto custom-scrollbar px-5 md:px-8 pb-6 md:pb-12 pt-6 md:pt-16 flex">
-        <div className="flex items-stretch min-h-[300px] my-auto relative">
-          
-          {/* Connecting middle line */}
-          <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-border-color -translate-y-1/2 z-0" />
-
-          {book.acts.map((act) => {
-            const actBeats = book.beats.filter(b => b.actId === act.id);
-            if (actBeats.length === 0) return null;
-
-            return (
-              <div key={act.id} className="flex items-stretch relative z-10 shrink-0">
-                {/* Act Divider */}
-                <div className="flex flex-col items-center justify-center mr-8 ml-4 md:mx-6 relative group">
-                  <div className="mb-3 text-xs font-bold uppercase tracking-widest text-muted whitespace-nowrap">
-                    {act.title}
-                  </div>
-                  <div className="w-1 h-32 bg-border-color rounded-full" />
-                  {/* Same height as the title, keeps the bar centred on the line */}
-                  <div className="h-7" />
-                </div>
-
-                {/* Beats for this Act */}
-                <div className="flex items-stretch gap-8 md:gap-12">
-                  {actBeats.map((beat, i) => {
-                    const isTop = i % 2 === 0;
-                    return (
-                      // Two equal halves, so the middle line always runs through the dot
-                      <div key={beat.id} className="relative grid grid-rows-2 w-48">
-                        <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-background ${getStatusColor(beat.status)} shadow-md z-20`} />
-                      <motion.div
-                        whileHover={{ scale: 1.05, y: isTop ? -5 : 5 }}
-                        className={`relative cursor-pointer flex flex-col items-center w-48 ${isTop ? 'row-start-1 self-end mb-16' : 'row-start-2 self-start mt-16'}`}
-                        onClick={() => handleEditOpen(beat)}
-                      >
-                        {/* Connecting vertical line */}
-                        <div className={`absolute ${isTop ? '-bottom-16 h-16' : '-top-16 h-16'} w-0.5 bg-border-color z-10`} />
-
-                        {/* Card */}
-                        <div className="w-full bg-surface border border-border-color rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
-                          <div className="flex items-start justify-between mb-2 gap-2">
-                            <div className="relative overflow-hidden whitespace-nowrap flex-1">
-                              <h3 className="font-sans text-sm font-semibold text-foreground">{beat.title || "Untitled Beat"}</h3>
-                              <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-surface to-transparent" />
-                            </div>
-                            <div className={`w-2 h-2 rounded-full ${getStatusColor(beat.status)} shrink-0 mt-1.5`} title={beat.status || 'draft'} />
-                          </div>
-                          <div className="relative">
-                            <p className="text-xs text-muted leading-relaxed max-h-[4.5em] overflow-hidden">
-                              {beat.description || "No description..."}
-                            </p>
-                            <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-surface to-transparent" />
-                          </div>
-                          {beat.tags && beat.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-3">
-                              {beat.tags.slice(0, 2).map(tag => (
-                                <span key={tag} className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 bg-background border border-border-color rounded text-muted">
-                                  {tag}
-                                </span>
-                              ))}
-                              {beat.tags.length > 2 && <span className="text-[9px] text-muted">+{beat.tags.length - 2}</span>}
-                            </div>
-                          )}
-                        </div>
-                      </motion.div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-          
-          {book.beats.length === 0 && (
-            <div className="flex flex-col items-center justify-center w-[calc(100vw-2.5rem)] max-w-[500px] text-center text-muted space-y-4 relative z-10 bg-background/80 backdrop-blur-sm p-8 rounded-xl border border-dashed border-border-color">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <p>No beats added yet.</p>
-              <button onClick={() => setActiveModule("blueprint")} className="text-sm text-accent hover:underline">
-                Go to Blueprint to add beats
-              </button>
-            </div>
-          )}
+      {total === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <p className="font-serif text-2xl">No beats added yet.</p>
+          <button onClick={() => setActiveModule("blueprint")} className="btn mt-5"><Icon name="blueprint" size={16} /> Go to Blueprint to add beats</button>
         </div>
-      </div>
+      ) : (
+        <div className="scroll-slim flex flex-1 overflow-auto" tabIndex={0} role="region" aria-label="Timeline of all beats">
+          <div className="relative my-auto flex min-h-[34rem] min-w-full items-stretch px-5 md:h-[min(100%,46rem)] md:px-9">
+            {/* The steel rule in the middle */}
+            <div aria-hidden="true" className="rule absolute inset-x-0 top-1/2 h-9 -translate-y-1/2"><div className="ticks absolute inset-x-0 top-0 h-3" /></div>
 
-      {/* Edit Modal Overlay */}
-      <AnimatePresence>
-        {editingBeat && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-            onClick={() => setEditingBeat(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 10 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 10 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-surface border border-border-color rounded-2xl shadow-2xl p-6 w-full max-w-md max-h-full overflow-y-auto"
-            >
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-lg font-serif font-semibold text-foreground">Edit Timeline Beat</h2>
-                <button onClick={() => setEditingBeat(null)} className="text-muted hover:text-foreground">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
-              </div>
+            {acts.map(({ act, beats }, a) => (
+              <section key={act.id} aria-label={act.title} className="relative flex shrink-0 items-stretch pr-6">
+                <h2 className="z-10 mr-3 self-center whitespace-nowrap rounded-[4px] bg-accent px-3 py-2 font-serif text-lg leading-none text-accent-ink shadow-lg">{act.title}</h2>
+                {beats.map((beat, i) => {
+                  const isTop = (firstOf[a] + i) % 2 === 0;
+                  const { lamp } = STATUS[beat.status || "draft"];
+                  return (
+                    // Two equal halves, so the rule always runs through the lamp. Neighbours overlap a little.
+                    <div key={beat.id} className="relative -mr-20 grid w-60 grid-rows-2 last:mr-0">
+                      <span aria-hidden="true" className={`absolute left-1/2 w-px -translate-x-1/2 bg-muted ${isTop ? "bottom-1/2 h-12" : "top-1/2 h-12"}`} />
+                      <span aria-hidden="true" className="absolute left-1/2 top-1/2 z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-background" style={{ background: lamp, boxShadow: `0 0 12px ${lamp}` }} />
+                      <button onClick={() => setEditing(beat.id)}
+                        className={`slip z-10 w-60 cursor-pointer p-3.5 text-left transition-transform duration-200 hover:z-20 ${isTop ? "row-start-1 mb-12 self-end hover:-translate-y-1.5" : "row-start-2 mt-12 self-start hover:translate-y-1.5"}`}>
+                        <span className="muted block font-mono text-sm tabular-nums">{String(firstOf[a] + i + 1).padStart(2, "0")}</span>
+                        <span className="line-clamp-2 font-semibold leading-snug">{beat.title || "Untitled Beat"}</span>
+                        <span className="muted mt-1 line-clamp-4 text-[0.84rem] leading-snug">{beat.description || "No description..."}</span>
+                        {beat.tags && beat.tags.length > 0 && <span className="mt-2 block truncate text-[0.8rem] font-medium">{beat.tags.join(", ")}</span>}
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-muted uppercase tracking-wider mb-1.5">Title</label>
-                  <input
-                    autoFocus
-                    type="text"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full bg-background border border-border-color rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted uppercase tracking-wider mb-1.5">Description</label>
-                  <textarea
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    rows={4}
-                    className="w-full bg-background border border-border-color rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors resize-none custom-scrollbar"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-border-color">
-                <button
-                  onClick={() => setEditingBeat(null)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-muted hover:text-foreground hover:bg-background transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleEditSave}
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent/90 transition-colors shadow-sm"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {editingBeat && <BeatDialog key={editingBeat.id} beat={editingBeat} bookId={book.id} onClose={() => setEditing(null)} />}
     </div>
   );
 }

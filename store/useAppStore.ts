@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { FinishId } from '@/lib/machine';
 import {
   mockBooks,
   type Book,
@@ -15,6 +16,9 @@ import {
 
 export type { Book, Character, Reference, BlueprintAct, BeatCard, NeuralNode, NeuralEdge, Snippet, ModuleType };
 
+/** A short message at the bottom. After a delete it can bring the deleted thing back. */
+export interface Notice { text: string; undo?: () => void }
+
 interface AppState {
   books: Book[];
   activeBookId: string | null;
@@ -25,6 +29,11 @@ interface AppState {
   isSpotifyOpen: boolean;
   spotifyUrl: string;
   settingsOpen: boolean;
+  soundOn: boolean;
+  finish: FinishId;
+  jumpTo: string | null; // the beat to show after opening Blueprint from the outline
+  notice: Notice | null;
+  sessionStart: { bookId: string; words: number } | null; // words in the book when it was opened
   editorSettings: {
     fontSize: string;
     lineSpacing: string;
@@ -45,6 +54,11 @@ interface AppState {
   toggleSpotify: () => void;
   setSpotifyUrl: (url: string) => void;
   toggleSettings: () => void;
+  toggleSound: () => void;
+  setFinish: (finish: FinishId) => void;
+  setJumpTo: (id: string | null) => void;
+  setNotice: (notice: Notice | null) => void;
+  startSession: (bookId: string, words: number) => void;
   updateEditorSettings: (settings: Partial<AppState['editorSettings']>) => void;
   getActiveBook: () => Book | undefined;
   addSnippet: (bookId: string, snippet: Snippet) => void;
@@ -55,15 +69,16 @@ interface AppState {
   updateNeuralEdge: (bookId: string, edgeId: string, source: string, target: string, sourceHandle?: string | null, targetHandle?: string | null) => void;
   updateEdgeControlPoint: (bookId: string, edgeId: string, controlPoint: { x: number; y: number } | null) => void;
   updateEdgeLabel: (bookId: string, edgeId: string, label: string) => void;
-  removeNeuralNode: (bookId: string, nodeId: string) => void;
-  removeNeuralEdge: (bookId: string, edgeId: string) => void;
-  addBook: () => string;
+  removeFromNet: (bookId: string, nodeIds: string[], edgeIds: string[]) => void;
+  addBook: (title?: string) => string;
+  updateBookDetails: (bookId: string, details: Partial<Pick<Book, 'title' | 'subtitle' | 'genre' | 'synopsis' | 'coverGradient'>>) => void;
+  restoreBooks: (books: Book[]) => number;
 
   deleteBook: (bookId: string) => void;
   renameBook: (bookId: string, newTitle: string) => void;
   duplicateBook: (bookId: string) => void;
 
-  updateSandboxSnippet: (bookId: string, snippetId: string, text: string) => void;
+  updateSandboxSnippet: (bookId: string, snippetId: string, text: string, tag: string) => void;
   deleteSnippet: (bookId: string, snippetId: string) => void;
   toggleSnippetPin: (bookId: string, snippetId: string) => void;
 
@@ -76,7 +91,7 @@ interface AppState {
   addCustomAct: (bookId: string, title: string) => void;
   deleteAct: (bookId: string, actId: string) => void;
   renameAct: (bookId: string, actId: string, newTitle: string) => void;
-  addBeatCard: (bookId: string, actId: string) => void;
+  addBeatCard: (bookId: string, actId: string) => string;
   updateBeatCard: (bookId: string, beatId: string, updates: Partial<Omit<BeatCard, 'id' | 'actId'>>) => void;
   deleteBeatCard: (bookId: string, beatId: string) => void;
   moveBeatCard: (bookId: string, beatId: string, targetActId: string) => void;
@@ -84,7 +99,11 @@ interface AppState {
 
   updateTypewriterText: (bookId: string, text: string) => void;
 
-  updateReferenceNotes: (bookId: string, referenceId: string, notes: string) => void;
+  addCharacter: (bookId: string) => string;
+  updateCharacter: (bookId: string, characterId: string, updates: Partial<Omit<Character, 'id'>>) => void;
+  deleteCharacter: (bookId: string, characterId: string) => void;
+
+  updateReference: (bookId: string, referenceId: string, updates: Partial<Omit<Reference, 'id' | 'type'>>) => void;
   addReference: (bookId: string, reference: Reference) => void;
   deleteReference: (bookId: string, referenceId: string) => void;
   loadExampleBooks: () => void;
@@ -98,7 +117,18 @@ const updateBook = (state: AppState, bookId: string, updater: (book: Book) => Pa
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      /** Changes one book and offers to put the given lists back as they were. */
+      const removeWithUndo = (bookId: string, text: string, lists: (keyof Book)[], updater: (book: Book) => Partial<Book>) => {
+        const before = get().books.find((b) => b.id === bookId);
+        if (!before) return;
+        const kept = Object.fromEntries(lists.map((key) => [key, before[key]])) as Partial<Book>;
+        set((state) => ({
+          ...updateBook(state, bookId, updater),
+          notice: { text, undo: () => set((s) => updateBook(s, bookId, () => kept)) },
+        }));
+      };
+      return {
       books: [],
       activeBookId: null,
       activeModule: 'sandbox',
@@ -108,6 +138,11 @@ export const useAppStore = create<AppState>()(
       isSpotifyOpen: false,
       spotifyUrl: "https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ", // Deep Focus default
   settingsOpen: false,
+  soundOn: true,
+  finish: 'ivory',
+  jumpTo: null,
+  notice: null,
+  sessionStart: null,
   editorSettings: {
     fontSize: "text-lg",
     lineSpacing: "leading-relaxed",
@@ -127,6 +162,11 @@ export const useAppStore = create<AppState>()(
   toggleSpotify: () => set((s) => ({ isSpotifyOpen: !s.isSpotifyOpen })),
   setSpotifyUrl: (url) => set({ spotifyUrl: url }),
   toggleSettings: () => set((s) => ({ settingsOpen: !s.settingsOpen })),
+  toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
+  setFinish: (finish) => set({ finish }),
+  setJumpTo: (id) => set({ jumpTo: id }),
+  setNotice: (notice) => set({ notice }),
+  startSession: (bookId, words) => set({ sessionStart: { bookId, words } }),
   updateEditorSettings: (settings) => set((s) => ({ editorSettings: { ...s.editorSettings, ...settings } })),
   
   getActiveBook: () => {
@@ -142,11 +182,11 @@ export const useAppStore = create<AppState>()(
   addNeuralNode: (bookId, node) =>
     set((state) => updateBook(state, bookId, (b) => ({ neuralNodes: [...b.neuralNodes, node] }))),
 
-  addBook: () => {
+  addBook: (title) => {
     const newBookId = crypto.randomUUID();
     const newBook: Book = {
       id: newBookId,
-      title: "Untitled Draft",
+      title: title?.trim() || "Untitled Draft",
       genre: "Unspecified",
       synopsis: "",
       lastEdited: new Date().toISOString(),
@@ -170,10 +210,31 @@ export const useAppStore = create<AppState>()(
   },
 
   deleteBook: (bookId) =>
-    set((state) => ({
-      books: state.books.filter((b) => b.id !== bookId),
-      activeBookId: state.activeBookId === bookId ? null : state.activeBookId,
-    })),
+    set((state) => {
+      const index = state.books.findIndex((b) => b.id === bookId);
+      if (index === -1) return state;
+      const book = state.books[index];
+      const undo = () => set((s) => (s.books.some((b) => b.id === bookId) ? s : { books: s.books.toSpliced(index, 0, { ...book }) }));
+      return {
+        books: state.books.filter((b) => b.id !== bookId),
+        activeBookId: state.activeBookId === bookId ? null : state.activeBookId,
+        notice: { text: `"${book.title}" deleted`, undo },
+      };
+    }),
+
+  updateBookDetails: (bookId, details) => set((state) => updateBook(state, bookId, () => details)),
+
+  // Books from a backup file. A book that is already here is replaced only by a newer copy.
+  restoreBooks: (incoming) => {
+    const here = new Map(get().books.map((b) => [b.id, b]));
+    const wanted = incoming.filter((b) => {
+      const own = here.get(b.id);
+      return !own || new Date(b.lastEdited).getTime() > new Date(own.lastEdited).getTime();
+    });
+    const ids = new Set(wanted.map((b) => b.id));
+    if (wanted.length) set((state) => ({ books: [...wanted, ...state.books.filter((b) => !ids.has(b.id))] }));
+    return wanted.length;
+  },
 
   renameBook: (bookId, newTitle) =>
     set((state) => ({
@@ -199,15 +260,15 @@ export const useAppStore = create<AppState>()(
     });
   },
 
-  updateSandboxSnippet: (bookId, snippetId, text) =>
+  updateSandboxSnippet: (bookId, snippetId, text, tag) =>
     set((state) => updateBook(state, bookId, (b) => ({
-      snippets: b.snippets.map((s) => s.id === snippetId ? { ...s, content: text } : s)
+      snippets: b.snippets.map((s) => s.id === snippetId ? { ...s, content: text, tag: tag || undefined } : s)
     }))),
 
   deleteSnippet: (bookId, snippetId) =>
-    set((state) => updateBook(state, bookId, (b) => ({
+    removeWithUndo(bookId, 'Snippet deleted', ['snippets'], (b) => ({
       snippets: b.snippets.filter((s) => s.id !== snippetId)
-    }))),
+    })),
 
   toggleSnippetPin: (bookId, snippetId) =>
     set((state) => updateBook(state, bookId, (b) => ({
@@ -247,16 +308,11 @@ export const useAppStore = create<AppState>()(
       neuralEdges: b.neuralEdges.map((e) => e.id === edgeId ? { ...e, label } : e)
     }))),
 
-  removeNeuralNode: (bookId, nodeId) =>
-    set((state) => updateBook(state, bookId, (b) => ({
-      neuralNodes: b.neuralNodes.filter((n) => n.id !== nodeId),
-      neuralEdges: b.neuralEdges.filter((e) => e.source !== nodeId && e.target !== nodeId)
-    }))),
-
-  removeNeuralEdge: (bookId, edgeId) =>
-    set((state) => updateBook(state, bookId, (b) => ({
-      neuralEdges: b.neuralEdges.filter((e) => e.id !== edgeId)
-    }))),
+  removeFromNet: (bookId, nodeIds, edgeIds) =>
+    removeWithUndo(bookId, nodeIds.length ? (nodeIds.length === 1 ? 'Node deleted' : `${nodeIds.length} nodes deleted`) : 'Connection deleted', ['neuralNodes', 'neuralEdges'], (b) => ({
+      neuralNodes: b.neuralNodes.filter((n) => !nodeIds.includes(n.id)),
+      neuralEdges: b.neuralEdges.filter((e) => !edgeIds.includes(e.id) && !nodeIds.includes(e.source) && !nodeIds.includes(e.target))
+    })),
 
   renameNode: (bookId, nodeId, newLabel) =>
     set((state) => updateBook(state, bookId, (b) => ({
@@ -321,20 +377,23 @@ export const useAppStore = create<AppState>()(
     }))),
 
   deleteAct: (bookId, actId) =>
-    set((state) => updateBook(state, bookId, (b) => ({
+    removeWithUndo(bookId, 'Act deleted', ['acts', 'beats'], (b) => ({
       acts: b.acts.filter((a) => a.id !== actId),
       beats: b.beats.filter((bt) => bt.actId !== actId)
-    }))),
+    })),
 
   renameAct: (bookId, actId, newTitle) =>
     set((state) => updateBook(state, bookId, (b) => ({
       acts: b.acts.map((a) => (a.id === actId ? { ...a, title: newTitle } : a))
     }))),
 
-  addBeatCard: (bookId, actId) =>
+  addBeatCard: (bookId, actId) => {
+    const id = `beat-${crypto.randomUUID()}`;
     set((state) => updateBook(state, bookId, (b) => ({
-      beats: [...b.beats, { id: `beat-${crypto.randomUUID()}`, actId, title: 'New Beat', description: '' }]
-    }))),
+      beats: [...b.beats, { id, actId, title: 'New Beat', description: '' }]
+    })));
+    return id;
+  },
 
   updateBeatCard: (bookId, beatId, updates) =>
     set((state) => updateBook(state, bookId, (b) => ({
@@ -342,9 +401,9 @@ export const useAppStore = create<AppState>()(
     }))),
 
   deleteBeatCard: (bookId, beatId) =>
-    set((state) => updateBook(state, bookId, (b) => ({
+    removeWithUndo(bookId, 'Beat deleted', ['beats'], (b) => ({
       beats: b.beats.filter((bt) => bt.id !== beatId)
-    }))),
+    })),
 
   moveBeatCard: (bookId, beatId, targetActId) =>
     set((state) => updateBook(state, bookId, (b) => ({
@@ -380,9 +439,28 @@ export const useAppStore = create<AppState>()(
   updateTypewriterText: (bookId, text) =>
     set((state) => updateBook(state, bookId, () => ({ manuscript: text }))),
 
-  updateReferenceNotes: (bookId, referenceId, notes) =>
+  addCharacter: (bookId) => {
+    const id = `char-${crypto.randomUUID()}`;
+    const colors = ['#8C3B2A', '#2F5D6B', '#6B4E8C', '#4F6B3A', '#8A6320', '#3F4C6B'];
     set((state) => updateBook(state, bookId, (b) => ({
-      references: b.references.map((r) => r.id === referenceId ? { ...r, notes } : r)
+      characters: [...b.characters, { id, name: 'New Character', role: 'Supporting', backstory: '', motivation: '', arc: '', traits: [], imageColor: colors[b.characters.length % colors.length] }]
+    })));
+    return id;
+  },
+
+  updateCharacter: (bookId, characterId, updates) =>
+    set((state) => updateBook(state, bookId, (b) => ({
+      characters: b.characters.map((c) => (c.id === characterId ? { ...c, ...updates } : c))
+    }))),
+
+  deleteCharacter: (bookId, characterId) =>
+    removeWithUndo(bookId, 'Character deleted', ['characters'], (b) => ({
+      characters: b.characters.filter((c) => c.id !== characterId)
+    })),
+
+  updateReference: (bookId, referenceId, updates) =>
+    set((state) => updateBook(state, bookId, (b) => ({
+      references: b.references.map((r) => r.id === referenceId ? { ...r, ...updates } : r)
     }))),
 
   addReference: (bookId, reference) =>
@@ -390,19 +468,12 @@ export const useAppStore = create<AppState>()(
       references: [reference, ...b.references]
     }))),
 
-  deleteReference: (bookId, referenceId) =>
-    set((state) => ({
-      books: state.books.map((b) =>
-        b.id === bookId
-          ? {
-              ...b,
-              references: b.references.filter((r) => r.id !== referenceId),
-              lastEdited: new Date().toISOString(),
-            }
-          : b
-      ),
-      lookbookFlyoutId: state.lookbookFlyoutId === referenceId ? null : state.lookbookFlyoutId,
-    })),
+  deleteReference: (bookId, referenceId) => {
+    removeWithUndo(bookId, 'Reference deleted', ['references'], (b) => ({
+      references: b.references.filter((r) => r.id !== referenceId)
+    }));
+    set((state) => (state.lookbookFlyoutId === referenceId ? { lookbookFlyoutId: null } : state));
+  },
 
   loadExampleBooks: () => set((state) => {
     // Only add examples that don't already exist
@@ -410,12 +481,13 @@ export const useAppStore = create<AppState>()(
     const newBooks = mockBooks.filter(b => !existingIds.has(b.id));
     return { books: [...state.books, ...newBooks] };
   }),
-  }),
+  };
+  },
   {
     name: 'manuscripta-storage',
     // Open dialogs belong to one visit and should not reappear after a reload
-    partialize: ({ activeBookId, settingsOpen, lookbookFlyoutId, ...rest }) => {
-      void activeBookId; void settingsOpen; void lookbookFlyoutId;
+    partialize: ({ activeBookId, settingsOpen, lookbookFlyoutId, jumpTo, notice, sessionStart, ...rest }) => {
+      void activeBookId; void settingsOpen; void lookbookFlyoutId; void jumpTo; void notice; void sessionStart;
       return rest;
     },
   }

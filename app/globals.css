@@ -10,37 +10,69 @@
   --color-surface: var(--surface);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
   --color-muted: var(--muted);
   --color-border-color: var(--border-color);
-  --font-sans: var(--font-inter), "San Francisco", "-apple-system", "Segoe UI", Roboto, sans-serif;
-  --font-serif: var(--font-playfair), "Playfair Display", "Georgia", serif;
+  --color-brass: var(--brass);
+  --font-sans: var(--font-ui), "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-display), "Georgia", serif;
   --font-prose: var(--font-source-serif), "Source Serif 4", "Charter", "Georgia", serif;
-  --font-mono: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+  --font-mono: var(--font-typed), "Courier New", monospace;
   --shadow-elevated: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 8px rgba(0, 0, 0, 0.04), 0 12px 24px rgba(0, 0, 0, 0.06);
 }
 
-/* ── Light theme ─────────────────────────────────────────── */
+/* ── Light theme: ivory shell on a putty desk ────────────── */
 :root {
-  --background: #F8F5F0;
-  --foreground: #1A1814;
-  --sidebar: #F0ECE4;
-  --surface: #FFFDF9;
-  --accent: #A03636;
-  --accent-hover: #8B2D2D;
-  --muted: #6F6860;
-  --border-color: rgba(26, 24, 20, 0.09);
+  --background: #E9E3D7;
+  --foreground: #1E1A16;
+  --sidebar: #DDD5C6;
+  --surface: #F7F3EA;
+  --accent: #A8330F;
+  --accent-hover: #8A280A;
+  --accent-ink: #FFFFFF;
+  --muted: #5F574C;
+  --brass: #8A6320;
+  --border-color: rgba(40, 28, 12, 0.16);
+  --edge: rgba(255, 255, 255, 0.85);
+  --drop: rgba(60, 42, 20, 0.28);
+  --cap-top: #FFFDF7;
+  --cap-low: #E6DECE;
+  --rim: linear-gradient(150deg, #FFFFFF, #A9A49A 45%, #EFECE6 60%, #8C877D);
+  --shelf-top: #C9A778;
+  --shelf-front: #A67C4A;
+  --sheet: #FDFBF5;
+  --slip: #FFFCF4;
+  --slip-ink: #241D15;
+  --slip-muted: #635744;
+  --grid: rgba(28, 70, 110, 0.13);
+  color-scheme: light;
 }
 
-/* ── Dark theme ──────────────────────────────────────────── */
+/* ── Dark theme: graphite shell under a desk lamp ────────── */
 .dark {
-  --background: #0C0B0A;
-  --foreground: #E8E4DF;
-  --sidebar: #131211;
-  --surface: #1B1A18;
-  --accent: #C4605A;
-  --accent-hover: #D97570;
-  --muted: #9A938B;
-  --border-color: rgba(255, 246, 235, 0.1);
+  --background: #171614;
+  --foreground: #F1EADE;
+  --sidebar: #1E1D1B;
+  --surface: #282622;
+  --accent: #F47B4E;
+  --accent-hover: #FF966D;
+  --accent-ink: #1C0C05;
+  --muted: #ADA496;
+  --brass: #D2A658;
+  --border-color: rgba(255, 238, 214, 0.13);
+  --edge: rgba(255, 246, 230, 0.12);
+  --drop: rgba(0, 0, 0, 0.55);
+  --cap-top: #3A3732;
+  --cap-low: #24221F;
+  --rim: linear-gradient(150deg, #C9C5BC, #5A5751 45%, #9D9990 60%, #3A3835);
+  --shelf-top: #4A3322;
+  --shelf-front: #35231A;
+  --sheet: #232120;
+  --slip: #DFD3BC;
+  --slip-ink: #211A12;
+  --slip-muted: #54482F;
+  --grid: rgba(140, 190, 230, 0.09);
+  color-scheme: dark;
 }
 
 /* ── Base ────────────────────────────────────────────────── */
@@ -62,7 +94,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-ui), system-ui, sans-serif;
   transition: background-color 0.4s ease, color 0.4s ease;
 }
 
@@ -94,7 +126,6 @@ body {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* ── Focus mode paragraph styling ────────────────────────── */
@@ -112,15 +143,321 @@ body {
   opacity: 1 !important;
 }
 
-/* ── Library ─────────────────────────────────────────────── */
-/* A faint stage light behind the title */
-.stage-light {
-  background: radial-gradient(
-    ellipse 60% 90% at 50% 0%,
-    color-mix(in srgb, var(--accent) 13%, transparent),
-    transparent 70%
-  );
+/* ── Parts of the machine ────────────────────────────────── */
+@layer components {
+  /* A round key: metal rim, cap, and a real press */
+  .key {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 999px;
+    padding: 2px;
+    color: var(--foreground);
+    background: linear-gradient(165deg, var(--cap-top), var(--cap-low)) padding-box, var(--rim) border-box;
+    border: 2px solid transparent;
+    box-shadow: 0 3px 5px -1px var(--drop), 0 1px 1px var(--drop), inset 0 1px 0 var(--edge);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, color 0.2s ease;
+    cursor: pointer;
+  }
+  .key:active,
+  button:active > .key,
+  .key[data-down="true"] {
+    transform: translateY(2px);
+    box-shadow: 0 0 1px var(--drop), inset 0 2px 5px var(--drop);
+  }
+  .key[data-down="true"] { color: var(--accent); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.375rem;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 550;
+    white-space: nowrap;
+    color: var(--foreground);
+    background: linear-gradient(var(--cap-top), var(--cap-low));
+    border: 1px solid var(--border-color);
+    box-shadow: 0 2px 4px -1px var(--drop), inset 0 1px 0 var(--edge);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.2s ease;
+    cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn:active { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--drop); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn-main {
+    color: var(--accent-ink);
+    border-color: transparent;
+    background: linear-gradient(color-mix(in srgb, var(--accent) 90%, white), var(--accent));
+  }
+  .dark .btn-main { background: linear-gradient(#FF9168, #F0703F); }
+  .btn-quiet { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
+  .btn-quiet:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+    color: var(--muted);
+    transition: color 0.15s ease, background-color 0.15s ease;
+    cursor: pointer;
+  }
+  .icon-btn:hover, .icon-btn[data-down="true"] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 9%, transparent); }
+  .icon-btn[data-down="true"] { color: var(--accent); }
+
+  .field {
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.7rem;
+    font-size: 0.9rem;
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--background) 72%, black 4%);
+    border: 1px solid var(--border-color);
+    box-shadow: inset 0 2px 4px -1px var(--drop);
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .field:focus { border-color: var(--accent); }
+  .field::placeholder { color: var(--muted); opacity: 0.85; }
+
+  /* A slide switch with several positions */
+  .segment {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--background) 70%, black 7%);
+    box-shadow: inset 0 2px 4px -1px var(--drop), 0 1px 0 var(--edge);
+  }
+  .segment > button {
+    padding: 0.36rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    white-space: nowrap;
+    color: var(--muted);
+    transition: color 0.2s ease;
+    cursor: pointer;
+  }
+  .segment > button:hover { color: var(--foreground); }
+  .segment > button[aria-pressed="true"] {
+    color: var(--foreground);
+    background: linear-gradient(var(--cap-top), var(--cap-low));
+    box-shadow: 0 2px 4px -1px var(--drop), inset 0 1px 0 var(--edge);
+  }
+
+  .chip {
+    background: var(--background);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.75rem;
+    padding: 0 0.7rem;
+    border-radius: 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--muted);
+    border: 1px solid var(--border-color);
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  button.chip { cursor: pointer; }
+  button.chip:hover { color: var(--foreground); }
+  button.chip[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    box-shadow: 0 10px 24px -14px var(--drop), inset 0 1px 0 var(--edge);
+  }
+  .label { display: block; margin-bottom: 0.4rem; font-size: 0.8rem; font-weight: 550; color: var(--muted); }
+
+  .switch {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 2.9rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 22%, transparent);
+    box-shadow: inset 0 2px 4px -1px var(--drop);
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: calc(1.65rem - 6px);
+    height: calc(1.65rem - 6px);
+    border-radius: 999px;
+    background: linear-gradient(#FFFFFF, #D9D3C8);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(1.25rem); }
+  .scroll-slim { scrollbar-width: thin; scrollbar-color: var(--border-color) transparent; }
+
+  /* Paper that lies on the desk. It stays paper in the dark theme, only dimmer. */
+  .slip {
+    color: var(--slip-ink);
+    background: var(--slip);
+    border-radius: 3px;
+    box-shadow: 0 1px 1px var(--drop), 0 8px 14px -8px var(--drop), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  }
+  .slip .icon-btn, .slip .muted { color: var(--slip-muted); }
+  .slip .icon-btn:hover, .slip .icon-btn[data-down="true"] { color: var(--slip-ink); background: rgba(60, 40, 10, 0.12); }
+  .slip .icon-btn[data-down="true"] { color: #A8330F; }
+  .slip input, .slip textarea, .slip select {
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.4rem;
+    color: var(--slip-ink);
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(60, 40, 10, 0.3);
+    outline: none;
+  }
+  .slip input:focus, .slip textarea:focus, .slip select:focus { border-color: #A8330F; box-shadow: 0 0 0 1px #A8330F; }
+
+  .slip .bare { padding: 0 0.2rem; margin-inline: -0.2rem; width: calc(100% + 0.4rem); background: none; border-color: transparent; }
+  .slip .bare:focus { background-color: rgba(255, 255, 255, 0.45); }
+  .slip .bare::placeholder { color: var(--slip-muted); }
+  .slip .ruled { background-image: repeating-linear-gradient(transparent 0 calc(1.5rem - 1px), rgba(40, 90, 140, 0.2) 0 1.5rem); background-attachment: local; }
+
+  /* A steel rule */
+  .rule {
+    border-radius: 2px;
+    background: linear-gradient(#D9D6CF, #B5B1A8 45%, #C9C5BC 55%, #97938A);
+    box-shadow: 0 6px 12px -4px var(--drop), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    --muted: #2B2824;
+  }
+  .dark .rule { background: linear-gradient(#77736B, #4B4842 45%, #5E5A53 55%, #35332F); --muted: #E8E1D3; }
+
+  /* Drafting film under the Blueprint and the cable board */
+  .film {
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  /* Thin scale with a longer mark every fifth step, as on a watch or a ruler */
+  .ticks {
+    background-image:
+      repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 50px),
+      repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 10px);
+    background-size: 100% 100%, 100% 50%;
+    background-repeat: no-repeat;
+  }
 }
+
+dialog.sheet {
+  margin: auto;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--edge);
+}
+dialog.sheet[open] { animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+dialog.sheet::backdrop { background: rgba(12, 9, 6, 0.55); backdrop-filter: blur(3px); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+
+/* ── Library ─────────────────────────────────────────────── */
+.desk {
+  background:
+    radial-gradient(60% 70% at 68% 34%, rgba(255, 236, 205, 0.9), transparent 70%),
+    linear-gradient(#EFE8DB, #D9CFBD);
+}
+.dark .desk {
+  background:
+    radial-gradient(46% 62% at 68% 40%, rgba(255, 168, 98, 0.22), transparent 72%),
+    linear-gradient(#1B1917, #100F0E);
+}
+
+/* Books stand on boards. One row of the grid is one board. */
+.shelves {
+  --row: 24.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  grid-auto-rows: var(--row);
+  column-gap: 1.25rem;
+}
+.shelf-cell { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+/* The board itself: a lit top edge and a front, repeated for every row */
+.shelves {
+  background: linear-gradient(
+    transparent calc(var(--row) - 5.1rem), var(--shelf-top) 0 calc(var(--row) - 4.5rem),
+    var(--shelf-front) 0 calc(var(--row) - 0.5rem), rgba(0, 0, 0, 0.22) 0, transparent var(--row)
+  ) 0 0 / 100% var(--row);
+}
+@media (max-width: 640px) {
+  .shelves { --row: 20.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; }
+}
+
+.book-scene { perspective: 1100px; perspective-origin: 50% 40%; }
+.book {
+  --turn: 27deg;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--turn));
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.book-link:hover .book, .book-link:focus-visible .book { --turn: 9deg; transform: translate3d(0, -6px, 34px) rotateY(var(--turn)); }
+.book[data-open="true"] { transform: translate3d(14%, -4px, 90px) rotateY(0deg) !important; }
+.book > * { position: absolute; backface-visibility: hidden; }
+.book-front, .book-back { inset: 0; transform: translateZ(calc(var(--thick) / 2)); border-radius: 2px 5px 5px 2px; }
+.book-back { transform: rotateY(180deg) translateZ(calc(var(--thick) / 2)); }
+.book-front { transform-origin: 0 50%; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.book[data-open="true"] .book-front { transform: translateZ(calc(var(--thick) / 2)) rotateY(-128deg); backface-visibility: visible; }
+.book-spine { top: 0; bottom: 0; left: 0; width: var(--thick); transform: rotateY(-90deg) translateZ(calc(var(--thick) / 2)) translateX(0); transform-origin: 50% 50%; margin-left: calc(var(--thick) / -2); transform: rotateY(-90deg); }
+.book-pages {
+  top: 1.5%; bottom: 1.5%; right: 0; width: calc(var(--thick) - 6px); margin-right: calc(var(--thick) / -2 + 3px);
+  transform: rotateY(90deg) translateZ(-4px);
+  background: repeating-linear-gradient(90deg, #EFE5D0 0 1px, #CDBFA4 1px 2px);
+}
+.book-first { inset: 1.5% 2% 1.5% 0; transform: translateZ(calc(var(--thick) / 2 - 2px)); background: linear-gradient(90deg, #CFC3AA, #F6EFE0 12%); border-radius: 1px 3px 3px 1px; }
+/* Woven cloth with the fold next to the spine */
+/* Shade behind the title, so it stays readable on light cloth */
+.cloth { isolation: isolate; }
+.cloth::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(rgba(0, 0, 0, 0.36) 35%, rgba(0, 0, 0, 0.08) 70%); }
+.cloth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32), rgba(255, 255, 255, 0.14) 3.5%, rgba(0, 0, 0, 0.26) 6.5%, transparent 10%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.2), transparent 38%, rgba(0, 0, 0, 0.24)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
+}
+.foil { color: #E9C98A; filter: drop-shadow(0 0.5px 0 rgba(0, 0, 0, 0.45)); }
+
+/* ── Mechanical counter ──────────────────────────────────── */
+.counter { display: inline-flex; gap: 2px; padding: 3px; border-radius: 6px; background: #0D0C0B; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 var(--edge); }
+.counter > span { position: relative; display: block; width: 0.92em; height: 1.45em; overflow: hidden; border-radius: 3px; font: 600 1em/1.45em ui-monospace, Consolas, monospace; text-align: center; color: #1B1815; background: #EDE5D4; }
+.counter > span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.5), transparent 32% 68%, rgba(0, 0, 0, 0.5)); }
+.counter > span:last-child { color: #FFF6EA; background: #C4461D; }
+.counter i { display: block; font-style: normal; transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.counter i b { display: block; font-weight: inherit; }
 
 /* ── Neural Net ──────────────────────────────────────────── */
 .react-flow__attribution {
@@ -186,7 +523,7 @@ select {
 }
 
 .ProseMirror h1 {
-  font-family: var(--font-playfair), serif;
+  font-family: var(--font-display), serif;
   font-size: 2em;
   font-weight: 700;
   margin-top: 2em;
@@ -196,7 +533,7 @@ select {
 }
 
 .ProseMirror h2 {
-  font-family: var(--font-playfair), serif;
+  font-family: var(--font-display), serif;
   font-size: 1.5em;
   font-weight: 600;
   margin-top: 1.75em;
@@ -206,7 +543,7 @@ select {
 }
 
 .ProseMirror h3 {
-  font-family: var(--font-playfair), serif;
+  font-family: var(--font-display), serif;
   font-size: 1.2em;
   font-weight: 600;
   margin-top: 1.5em;
@@ -244,7 +581,7 @@ select {
 }
 
 .ProseMirror mark {
-  background: rgba(196, 96, 90, 0.2);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
   color: inherit;
   border-radius: 2px;
   padding: 0.1em 0.2em;
@@ -264,6 +601,32 @@ select {
   border: none;
   border-top: 1px solid var(--border-color);
   margin: 2em 0;
+}
+
+/* ── The sheet in the Typewriter ─────────────────────────── */
+.sheet-paper {
+  background-color: var(--sheet);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.55 0.7' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0.13 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)'/%3E%3C/svg%3E");
+  box-shadow: 0 1px 0 var(--edge), 0 2px 4px -1px var(--drop), 0 28px 50px -24px var(--drop);
+}
+
+/* An empty page invites to write */
+.sheet-paper .ProseMirror > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Begin with the first sentence.";
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Only the page itself is printed */
+@page { margin: 20mm; }
+@media print {
+  /* Every box around the text has to grow with it, or only the first page is printed */
+  html, body, body :has(.ProseMirror), .ProseMirror { display: block !important; position: static !important; height: auto !important; max-height: none !important; overflow: visible !important; background: none !important; }
+  .sheet-paper { max-width: none !important; box-shadow: none; padding: 0 !important; }
+  .ProseMirror p { orphans: 2; widows: 2; }
+  .ProseMirror * { color: #000 !important; opacity: 1 !important; }
 }
 
 /* ── Noise texture overlay ───────────────────────────────── */

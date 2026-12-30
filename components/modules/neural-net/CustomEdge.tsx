@@ -1,11 +1,36 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { BaseEdge, EdgeLabelRenderer, EdgeProps, getBezierPath, useReactFlow } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, EdgeProps, Position, getBezierPath, useInternalNode, useReactFlow, type InternalNode } from "@xyflow/react";
 import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
 import { useAppStore } from "@/store/useAppStore";
+import Icon from "@/components/ui/Icon";
 
-export default function CustomEdge({
+const SIDES: Record<string, Position> = { top: Position.Top, bottom: Position.Bottom, left: Position.Left, right: Position.Right };
+
+/** The socket in the middle of one side. Without a chosen side it is the one that faces the other card. */
+function socket(node: InternalNode, other: InternalNode, handle?: string | null) {
+  const { x, y } = node.internals.positionAbsolute;
+  const w = node.measured.width ?? 0, h = node.measured.height ?? 0;
+  const dx = other.internals.positionAbsolute.x + (other.measured.width ?? 0) / 2 - (x + w / 2);
+  const dy = other.internals.positionAbsolute.y + (other.measured.height ?? 0) / 2 - (y + h / 2);
+  const position = SIDES[handle ?? ""] ?? (Math.abs(dy) * w >= Math.abs(dx) * h ? (dy > 0 ? Position.Bottom : Position.Top) : dx > 0 ? Position.Right : Position.Left);
+  return {
+    position,
+    x: position === Position.Left ? x : position === Position.Right ? x + w : x + w / 2,
+    y: position === Position.Top ? y : position === Position.Bottom ? y + h : y + h / 2,
+  };
+}
+
+export default function CustomEdge(props: EdgeProps) {
+  const from = useInternalNode(props.source);
+  const to = useInternalNode(props.target);
+  if (!from || !to) return null;
+  const start = socket(from, to, props.sourceHandleId), end = socket(to, from, props.targetHandleId);
+  return <Cable {...props} sourceX={start.x} sourceY={start.y} sourcePosition={start.position} targetX={end.x} targetY={end.y} targetPosition={end.position} />;
+}
+
+function Cable({
   id,
   sourceX,
   sourceY,
@@ -13,9 +38,9 @@ export default function CustomEdge({
   targetY,
   sourcePosition,
   targetPosition,
-  style = {},
-  markerEnd,
   data,
+  source,
+  selected,
 }: EdgeProps) {
   const { screenToFlowPosition } = useReactFlow();
   
@@ -43,7 +68,9 @@ export default function CustomEdge({
   }, []);
 
   const updateEdgeLabel = useAppStore((s) => s.updateEdgeLabel);
-  const removeNeuralEdge = useAppStore((s) => s.removeNeuralEdge);
+  const removeFromNet = useAppStore((s) => s.removeFromNet);
+  // A cable has the colour of the card it starts from
+  const color = useAppStore((s) => s.books.find((b) => b.id === bookId)?.neuralNodes.find((n) => n.id === source)?.color) ?? "#888888";
   const updateEdgeControlPoint = useAppStore((s) => s.updateEdgeControlPoint);
 
   const handleLabelTap = useDoubleTap(() => setIsEditing(true));
@@ -136,17 +163,14 @@ export default function CustomEdge({
 
   return (
     <>
-      <BaseEdge 
-        path={finalEdgePath} 
-        markerEnd={markerEnd} 
-        style={{
-          ...style,
-          strokeWidth: isDragging ? 3 : 2,
-          opacity: isDragging ? 0.8 : 1,
-          transition: isDragging ? "none" : "stroke-width 0.2s, opacity 0.2s"
-        }} 
-      />
-      
+      {/* A patch cable: shadow, rubber, a line of light, and a plug at both ends */}
+      <path d={finalEdgePath} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={7} strokeLinecap="round" transform="translate(2 5)" style={{ filter: "blur(3px)" }} />
+      <BaseEdge path={finalEdgePath} style={{ stroke: `color-mix(in srgb, ${color} 82%, black)`, strokeWidth: isDragging || selected ? 7 : 5, strokeLinecap: "round", transition: isDragging ? "none" : "stroke-width 0.2s" }} />
+      <path d={finalEdgePath} fill="none" stroke="rgba(255,255,255,0.42)" strokeWidth={1.2} strokeLinecap="round" transform="translate(-0.8 -1)" pointerEvents="none" />
+      {[[sourceX, sourceY], [targetX, targetY]].map(([x, y], i) => (
+        <g key={i} pointerEvents="none"><circle cx={x} cy={y} r={8} fill="#2a2621" stroke="#d2a658" strokeWidth={2.5} /><circle cx={x} cy={y} r={3.2} fill={color} /></g>
+      ))}
+
       {/* Invisible wider path for grabbing the wire anywhere */}
       <path
         d={finalEdgePath}
@@ -177,57 +201,43 @@ export default function CustomEdge({
             transform: `translate(-50%, -50%) translate(${finalLabelX}px, ${finalLabelY}px)`,
             pointerEvents: "all",
             touchAction: "none",
+            zIndex: isEditing ? 1100 : 1001, // above the cards, or a cable behind one could not be named
           }}
           className="nodrag nopan group flex items-center"
         >
-          <div 
+          <div
             onPointerDown={handlePointerDown}
-            className={`bg-surface/80 backdrop-blur-md border border-border-color rounded-full px-2 py-0.5 shadow-sm flex items-center gap-1 transition-transform ${isDragging ? 'scale-110 shadow-md ring-2 ring-accent/50' : 'hover:scale-105'}`}
-            style={{ cursor: isEditing ? 'text' : (isDragging ? 'grabbing' : 'grab') }}
+            title="Drag to bend the cable"
+            className={`slip relative flex items-center gap-0.5 rounded-full! text-[0.8rem] font-medium transition-transform ${isDragging ? "scale-110 ring-2 ring-accent" : ""} ${isEditing ? "rounded-xl! p-2" : "p-0.5"}`}
+            style={{ cursor: isEditing ? "text" : isDragging ? "grabbing" : "grab" }}
           >
             {isEditing ? (
-              <div className="flex flex-col items-center gap-1 p-1">
+              <div className="flex flex-col items-center gap-1.5">
                 <input
                   autoFocus
-                  type="text"
+                  aria-label="Name of the connection"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   onBlur={handleBlur}
                   onKeyDown={handleKeyDown}
-                  className="bg-background outline-none border border-border-color rounded py-0.5 text-[10px] font-sans text-foreground w-24 text-center"
+                  className="w-44! text-center text-sm"
                   placeholder="label..."
                 />
-                <div className="flex items-center gap-1" onMouseDown={e => e.preventDefault()}>
-                  <button onClick={(e) => { e.stopPropagation(); updateEdgeLabel(bookId, id, "Conflict"); setIsEditing(false); }} className="text-[8px] uppercase tracking-wider bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded hover:bg-red-500/40">Conflict</button>
-                  <button onClick={(e) => { e.stopPropagation(); updateEdgeLabel(bookId, id, "Ally"); setIsEditing(false); }} className="text-[8px] uppercase tracking-wider bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded hover:bg-emerald-500/40">Ally</button>
-                  <button onClick={(e) => { e.stopPropagation(); updateEdgeLabel(bookId, id, "Theme"); setIsEditing(false); }} className="text-[8px] uppercase tracking-wider bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded hover:bg-amber-500/40">Theme</button>
+                <div className="flex gap-1" onMouseDown={(e) => e.preventDefault()}>
+                  {["Conflict", "Ally", "Theme"].map((name) => (
+                    <button key={name} onClick={(e) => { e.stopPropagation(); updateEdgeLabel(bookId, id, name); setIsEditing(false); }} className="cursor-pointer rounded-md bg-[#3c280a]/12 px-2 py-1 hover:bg-[#3c280a]/25">{name}</button>
+                  ))}
                 </div>
               </div>
             ) : (
-              <span
-                onClick={handleLabelTap}
-                className={`text-[10px] font-sans px-1 select-none ${label ? 'text-foreground' : 'text-muted italic opacity-0 group-hover:opacity-100 touch-visible transition-opacity'}`}
-              >
-                {label || "drag to curve"}
-              </span>
-            )}
-            
-            {/* Delete Edge Button */}
-            {!isDragging && (
-              <button
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeNeuralEdge(bookId, id);
-                }}
-                className="w-4 h-4 pointer-coarse:w-7 pointer-coarse:h-7 rounded-full flex items-center justify-center text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors ml-1"
-                title="Delete Connection"
-              >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
+              <>
+                {label && <span onClick={handleLabelTap} className="select-none pl-2.5">{label}</span>}
+                <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setIsEditing(true)} className={`icon-btn h-6 w-6 rounded-full! pointer-coarse:h-8 pointer-coarse:w-8 ${label ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 touch-visible" : ""}`} aria-label={label ? `Rename connection ${label}` : "Name this connection"} title={label ? "Rename" : "Name this connection"}><Icon name="pen" size={12} /></button>
+                {/* Beside the label, so the pen does not move away under the pointer */}
+                {!isDragging && (
+                  <button onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); removeFromNet(bookId, [], [id]); }} className="slip absolute left-full top-1/2 hidden h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full! group-hover:flex group-focus-within:flex pointer-coarse:flex pointer-coarse:h-9 pointer-coarse:w-9" aria-label="Delete Connection" title="Delete Connection"><Icon name="close" size={12} /></button>
+                )}
+              </>
             )}
           </div>
         </div>

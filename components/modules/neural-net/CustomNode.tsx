@@ -4,6 +4,14 @@ import { useState } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { useDoubleTap } from "@/lib/hooks/useDoubleTap";
 import { useAppStore } from "@/store/useAppStore";
+import Icon from "@/components/ui/Icon";
+
+const SIDES = [
+  { id: "top", position: Position.Top, area: "!h-4 !w-full !top-0", jack: "left-1/2 top-0" },
+  { id: "bottom", position: Position.Bottom, area: "!h-4 !w-full !bottom-0", jack: "left-1/2 top-full" },
+  { id: "left", position: Position.Left, area: "!h-full !w-4 !left-0", jack: "left-0 top-1/2" },
+  { id: "right", position: Position.Right, area: "!h-full !w-4 !right-0", jack: "left-full top-1/2" },
+];
 
 interface CustomNodeData {
   label: string;
@@ -20,6 +28,7 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
   const [isEditing, setIsEditing] = useState(false);
   const [editLabel, setEditLabel] = useState(data.label);
   const [isEditingImage, setIsEditingImage] = useState(false);
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
   const [editImageUrl, setEditImageUrl] = useState(data.imageUrl || "");
   const [isEditingDesc, setIsEditingDesc] = useState(false);
   const [editDesc, setEditDesc] = useState(data.description || "");
@@ -28,7 +37,7 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
   const handleNameTap = useDoubleTap(() => setIsEditing(true));
   const handleDescTap = useDoubleTap(() => setIsEditingDesc(true));
   // On touch screens the buttons belong to the card you tapped, so they cannot be hit by accident
-  const touchButton = selected ? "touch-visible pointer-coarse:w-9 pointer-coarse:h-9" : "pointer-coarse:pointer-events-none";
+  const tools = selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:pointer-events-none pointer-coarse:opacity-0!";
 
   const bookId = data.bookId;
   const color = data.color;
@@ -36,7 +45,7 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
   const description = data.description;
 
   const renameNode = useAppStore((s) => s.renameNode);
-  const removeNeuralNode = useAppStore((s) => s.removeNeuralNode);
+  const removeFromNet = useAppStore((s) => s.removeFromNet);
   const updateNodeImage = useAppStore((s) => s.updateNodeImage);
   const updateNodeColor = useAppStore((s) => s.updateNodeColor);
   const updateNodeDescription = useAppStore((s) => s.updateNodeDescription);
@@ -69,11 +78,6 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
     }
   };
 
-  const handleAddImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsEditingImage(true);
-  };
-
   const handleImageSubmit = () => {
     if (editImageUrl.trim() !== (imageUrl || "")) {
       updateNodeImage(bookId, id, editImageUrl.trim());
@@ -88,160 +92,87 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
     setIsEditingDesc(false);
   };
 
+  const colorIndex = colors.indexOf(color);
+
   return (
-    <div className="relative group min-w-[140px]">
-      {/* 4-Sided Easy Handles */}
-      <Handle
-        type="source"
-        id="top"
-        position={Position.Top}
-        className="!w-full !h-2 !bg-accent/0 !border-0 !rounded-none !top-[-4px] hover:!bg-accent/40 transition-colors"
-      />
-      <Handle
-        type="source"
-        id="bottom"
-        position={Position.Bottom}
-        className="!w-full !h-2 !bg-accent/0 !border-0 !rounded-none !bottom-[-4px] hover:!bg-accent/40 transition-colors"
-      />
-      <Handle
-        type="source"
-        id="left"
-        position={Position.Left}
-        className="!h-full !w-2 !bg-accent/0 !border-0 !rounded-none !left-[-4px] hover:!bg-accent/40 transition-colors"
-      />
-      <Handle
-        type="source"
-        id="right"
-        position={Position.Right}
-        className="!h-full !w-2 !bg-accent/0 !border-0 !rounded-none !right-[-4px] hover:!bg-accent/40 transition-colors"
-      />
+    <div className="group relative w-56">
+      {/* A line can start anywhere on an edge. The sockets show where it will sit. */}
+      {SIDES.map(({ id: side, position, area }) => (
+        <Handle key={side} type="source" id={side} position={position} className={`!z-10 !rounded-none !border-0 !bg-transparent transition-colors hover:!bg-accent/35 ${area}`} />
+      ))}
+      {SIDES.map(({ id: side, jack }) => (
+        <span key={side} aria-hidden="true" className={`pointer-events-none absolute z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#c99c4c] bg-[#1b1815] shadow ${jack}`} />
+      ))}
 
-      {/* Delete Button (visible on hover) */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          removeNeuralNode(bookId, id);
-        }}
-        className={`${touchButton} absolute -top-3 -right-3 w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center
-                   opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-md hover:bg-red-600 cursor-pointer`}
-        title="Delete Node"
-      >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+      {/* Tools of the card */}
+      <div className={`nodrag absolute -top-11 right-0 z-50 pb-2 transition-opacity ${tools}`}>
+        <div className="panel flex p-0.5">
+          <button onClick={() => setIsEditing(true)} className="icon-btn pointer-coarse:h-10 pointer-coarse:w-10" aria-label={`Rename ${data.label}`} title="Rename"><Icon name="pen" size={15} /></button>
+          <button onClick={() => setIsEditingImage(true)} className="icon-btn pointer-coarse:h-10 pointer-coarse:w-10" aria-label={imageUrl ? "Change Image" : "Add Image"} title={imageUrl ? "Change Image" : "Add Image"}><Icon name="image" size={15} /></button>
+          <button onClick={() => removeFromNet(bookId, [id], [])} className="icon-btn pointer-coarse:h-10 pointer-coarse:w-10" aria-label={`Delete ${data.label}`} title="Delete Node"><Icon name="trash" size={15} /></button>
+        </div>
+      </div>
 
-      {/* Add Image Button (visible on hover if no image exists) */}
-      {!imageUrl && !isEditingImage && (
-        <button
-          onClick={handleAddImage}
-          className={`${touchButton} absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-surface/80 border border-border-color text-muted flex items-center justify-center
-                     opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50 shadow-sm hover:text-foreground cursor-pointer`}
-          title="Add Image"
-        >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-            <polyline points="21 15 16 10 5 21"></polyline>
-          </svg>
-        </button>
-      )}
-
-      {/* Main Card */}
-      <div
-        className={`bg-surface border-2 rounded-xl shadow-lg flex flex-col group/card relative
-                   hover:shadow-xl transition-shadow duration-300 ${showColorPicker ? "" : "overflow-hidden"}`}
-        style={{
-          borderColor: color,
-          boxShadow: `0 0 16px ${color}22, 0 4px 12px rgba(0,0,0,0.15)`,
-        }}
-      >
-        {/* Pulsing glow background */}
-        <div
-          className="absolute inset-0 rounded-xl pointer-events-none"
-          style={{
-            boxShadow: `inset 0 0 20px ${color}22`
-          }}
-        />
-
-        {/* Image Section */}
+      <div className={`panel relative transition-shadow ${selected ? "ring-2 ring-accent" : ""}`}>
         {isEditingImage ? (
-          <div className="p-2 border-b border-border-color bg-background/90" onDoubleClick={(e) => e.stopPropagation()}>
+          <div className="p-2.5 pb-0">
             <input
               autoFocus
-              type="text"
+              type="url"
+              aria-label="Image URL"
               placeholder="Paste Image URL"
               value={editImageUrl}
               onChange={(e) => setEditImageUrl(e.target.value)}
               onBlur={handleImageSubmit}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleImageSubmit();
-                else if (e.key === "Escape") setIsEditingImage(false);
+                else if (e.key === "Escape") { setEditImageUrl(imageUrl || ""); setIsEditingImage(false); }
               }}
-              className="nodrag nopan text-xs font-sans text-foreground bg-surface border border-border-color rounded px-2 py-1 w-full outline-none focus:border-accent"
+              className="field nodrag nopan px-2.5! py-1.5! text-sm!"
             />
           </div>
+        ) : imageUrl && imageUrl === brokenImage ? (
+          <p className="px-3.5 pt-3 text-sm text-muted">This picture cannot be loaded.</p>
         ) : imageUrl ? (
-          <div className="relative group/image">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl} alt="Node reference" className="w-full h-24 object-cover" />
-            <button
-              onClick={handleAddImage}
-              className={`absolute inset-0 bg-black/50 ${selected ? "" : "pointer-coarse:pointer-events-none"} opacity-0 group-hover/image:opacity-100 flex items-center justify-center transition-opacity text-white`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-              </svg>
-            </button>
-          </div>
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt="" draggable={false} onError={() => setBrokenImage(imageUrl)} className="h-28 w-full rounded-t-2xl object-cover" />
         ) : null}
 
-        {/* Text Section */}
-        <div className="px-4 py-3 flex flex-col gap-2 relative z-10 bg-surface/80 backdrop-blur-sm">
-          <div className="flex items-center gap-2" onClick={handleNameTap}>
-            <div
-              className="w-2.5 h-2.5 rounded-full flex-shrink-0 cursor-pointer relative after:absolute after:-inset-3"
-              style={{ backgroundColor: color }}
-              onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
-            >
-              {/* Color Picker Palette */}
-              {showColorPicker && (
-                <div className="absolute top-full left-0 mt-2 w-max bg-surface border border-border-color p-2 rounded-lg shadow-xl grid grid-cols-5 gap-1 pointer-coarse:gap-2 z-50">
-                  {colors.map(c => (
-                    <button
-                      key={c}
-                      className="w-4 h-4 pointer-coarse:w-6 pointer-coarse:h-6 rounded-full border border-black/20 hover:scale-110 transition-transform"
-                      style={{ backgroundColor: c }}
-                      onClick={(e) => { e.stopPropagation(); updateNodeColor(bookId, id, c); setShowColorPicker(false); }}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+        <div className="p-3.5">
+          <div className="flex items-center gap-2.5" onClick={handleNameTap}>
+            {/* The lamp shows and changes the colour of the card */}
+            <button onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }} aria-label="Colour" aria-expanded={showColorPicker} title="Colour"
+              className="nodrag relative h-4 w-4 shrink-0 cursor-pointer rounded-full border-2 border-[#c99c4c] after:absolute after:-inset-3" style={{ backgroundColor: color, boxShadow: `0 0 10px ${color}` }} />
             {isEditing ? (
               <input
                 autoFocus
-                type="text"
+                aria-label="Name"
                 value={editLabel}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setEditLabel(e.target.value)}
                 onBlur={handleRenameSubmit}
                 onKeyDown={handleKeyDown}
-                className="nodrag nopan text-sm font-sans font-medium text-foreground bg-background/90 border border-accent rounded px-1.5 w-full outline-none"
+                className="field nodrag nopan px-2! py-1! font-semibold"
               />
             ) : (
-              <span className="text-sm font-sans font-medium text-foreground pointer-events-none select-none">
-                {data.label}
-              </span>
+              <span className="min-w-0 select-none break-words font-semibold leading-snug">{data.label}</span>
             )}
           </div>
-          
-          {/* Description Section */}
-          <div onClick={handleDescTap} className="mt-1 min-h-[20px]">
+
+          {showColorPicker && (
+            <div className="nodrag mt-3 grid grid-cols-5 justify-items-center gap-2">
+              {colors.map((c, i) => (
+                <button key={c} onClick={() => { updateNodeColor(bookId, id, c); setShowColorPicker(false); }} aria-label={`Colour ${i + 1}`} aria-pressed={i === colorIndex}
+                  className="h-6 w-6 cursor-pointer rounded-full ring-foreground ring-offset-2 ring-offset-surface transition-transform hover:scale-110 aria-pressed:ring-2 pointer-coarse:h-8 pointer-coarse:w-8" style={{ backgroundColor: c }} />
+              ))}
+            </div>
+          )}
+
+          <div onClick={handleDescTap} className="mt-2">
             {isEditingDesc ? (
               <textarea
                 autoFocus
+                aria-label="Notes"
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
                 onBlur={handleDescSubmit}
@@ -249,13 +180,11 @@ export default function CustomNode({ id, data, selected }: NodeProps<CustomNodeT
                   if (e.key === "Escape") { setEditDesc(description || ""); setIsEditingDesc(false); }
                 }}
                 placeholder="Description..."
-                className="nodrag nopan text-xs font-sans text-muted bg-background/90 border border-border-color rounded px-1.5 py-1 w-full outline-none focus:border-accent resize-none custom-scrollbar"
-                rows={3}
+                className="field nodrag nopan nowheel resize-none px-2! py-1.5! text-sm!"
+                rows={4}
               />
             ) : (
-              <p className={`text-xs font-sans ${description ? 'text-muted' : 'text-muted/60 italic'} select-none`}>
-                {description || "Double-click to add notes..."}
-              </p>
+              <p className="select-none text-sm leading-snug text-muted">{description || "Double-click to add notes..."}</p>
             )}
           </div>
         </div>

@@ -1,19 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Playfair_Display, Source_Serif_4 } from "next/font/google";
+import { Courier_Prime, Hanken_Grotesk, Newsreader, Source_Serif_4 } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/AuthContext";
 import PreventInputZoom from "@/components/PreventInputZoom";
+import Notice from "@/components/ui/Notice";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const ui = Hanken_Grotesk({
+  variable: "--font-ui",
   subsets: ["latin"],
   display: "swap",
 });
 
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
+const display = Newsreader({
+  variable: "--font-display",
   subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
+  display: "swap",
+});
+
+const typed = Courier_Prime({
+  variable: "--font-typed",
+  subsets: ["latin"],
+  weight: ["400", "700"],
   display: "swap",
 });
 
@@ -24,9 +34,9 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "Manuscripta — Cinematic Writing Studio",
+  title: "Manuscripta, a cinematic writing studio",
   description:
-    "A premium writing workspace for novelists, screenwriters, and storytellers. Craft your narrative with cinematic tools.",
+    "A writing workspace for novelists, screenwriters and storytellers: notes, story map, outline, manuscript, analysis and references in one place.",
 };
 
 export const viewport: Viewport = {
@@ -44,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${playfair.variable} ${sourceSerif.variable} h-full`}
+      className={`${ui.variable} ${display.variable} ${typed.variable} ${sourceSerif.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col antialiased bg-background text-foreground">
@@ -56,6 +66,7 @@ export default function RootLayout({
           <PreventInputZoom />
           <AuthProvider>
             {children}
+            <Notice />
           </AuthProvider>
         </ThemeProvider>
       </body>

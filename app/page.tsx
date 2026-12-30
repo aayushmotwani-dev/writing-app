@@ -1,290 +1,129 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
-import { useAppStore } from "@/store/useAppStore";
-import BookCard from "@/components/library/BookCard";
-import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useTheme } from "next-themes";
+import { useAppStore, type Book } from "@/store/useAppStore";
+import BookCard from "@/components/library/BookCard";
+import Desk from "@/components/library/Desk";
+import Icon from "@/components/ui/Icon";
+import SyncStatus from "@/components/ui/SyncStatus";
 import { useAuth } from "@/context/AuthContext";
 import { useMounted } from "@/lib/hooks/useMounted";
+import { readBackup } from "@/lib/backup";
+import { saveFile } from "@/lib/text";
 
 export default function LibraryPage() {
   const books = useAppStore((s) => s.books);
-  const addBook = useAppStore((s) => s.addBook);
   const loadExampleBooks = useAppStore((s) => s.loadExampleBooks);
-  const router = useRouter();
-
-  const handleNewBook = () => {
-    const newBookId = addBook();
-    router.push(`/workspace/${newBookId}`);
-  };
+  const restoreBooks = useAppStore((s) => s.restoreBooks);
+  const setNotice = useAppStore((s) => s.setNotice);
+  const { user, signOut } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useMounted();
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOption, setSortOption] = useState<"edited" | "alphabetical">("edited");
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
-  const mounted = useMounted();
 
-  const genres = useMemo(() => Array.from(new Set(books.map(b => b.genre).filter(Boolean))), [books]);
+  const genres = useMemo(() => Array.from(new Set(books.map((b) => b.genre).filter(Boolean))).sort(), [books]);
+  // A genre disappears with its last book. Then show all books again.
+  const activeGenre = genreFilter && genres.includes(genreFilter) ? genreFilter : null;
 
   const filteredBooks = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return books
-      .filter(b => b.title.toLowerCase().includes(searchQuery.toLowerCase()))
-      .filter(b => genreFilter ? b.genre === genreFilter : true)
-      .sort((a, b) => {
-        if (sortOption === "edited") {
-          return new Date(b.lastEdited).getTime() - new Date(a.lastEdited).getTime();
-        } else {
-          return a.title.localeCompare(b.title);
-        }
-      });
-  }, [books, searchQuery, genreFilter, sortOption]);
+      .filter((b) => b.title.toLowerCase().includes(query))
+      .filter((b) => (activeGenre ? b.genre === activeGenre : true))
+      .sort((a, b) => sortOption === "edited" ? new Date(b.lastEdited).getTime() - new Date(a.lastEdited).getTime() : a.title.localeCompare(b.title));
+  }, [books, searchQuery, activeGenre, sortOption]);
 
-  const { user, signOut, syncStatus, isConfigured } = useAuth();
+  const backUp = () => {
+    saveFile(`Manuscripta ${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: "Manuscripta", books }, null, 1), "application/json");
+    setNotice({ text: `Backup saved with ${books.length} ${books.length === 1 ? "book" : "books"}` });
+  };
+
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    let incoming: Book[] | null = null;
+    try { incoming = readBackup(await file.text()); } catch { /* shown below */ }
+    if (!incoming) { setNotice({ text: "This file is not a Manuscripta backup" }); return; }
+    const count = restoreBooks(incoming);
+    setNotice({ text: count ? `${count} ${count === 1 ? "book" : "books"} restored` : "Everything in this backup is already here" });
+  };
 
   return (
-    <div className="min-h-dvh bg-background">
-      {/* ── Header ──────────────────────────────────────────────── */}
-      <header className="relative overflow-hidden border-b border-border-color">
-        <div aria-hidden="true" className="stage-light absolute inset-0 pointer-events-none" />
-        {/* Top Account & Cloud Sync Status Bar */}
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-5 flex items-center justify-between relative z-10">
+    <div className="min-h-dvh">
+      <div className="desk">
+        <header className="relative z-20 mx-auto flex max-w-[96rem] items-center justify-between gap-4 px-5 pt-5 sm:px-8">
+          <SyncStatus />
           <div className="flex items-center gap-2">
-            {isConfigured ? (
-              <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface/80 border border-border-color text-xs text-muted">
-                {syncStatus === 'syncing' && (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Syncing to Supabase...</span>
-                  </>
-                )}
-                {syncStatus === 'saved' && (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span className="text-foreground/80 font-medium">Cloud Saved</span>
-                  </>
-                )}
-                {syncStatus === 'idle' && (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-muted/60" />
-                    <span>Cloud Ready</span>
-                  </>
-                )}
-                {syncStatus === 'error' && (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-red-500" />
-                    <span className="text-red-500">Sync Error</span>
-                  </>
-                )}
-              </div>
-            ) : (
-              <span className="text-xs text-muted flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/50 border border-border-color/60">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500/70" />
-                Local Mode (Connect Supabase)
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3">
+            <button onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} aria-label="Toggle theme" title="Desk lamp" className="key">
+              {mounted && <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} size={17} />}
+            </button>
             {user ? (
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 text-accent font-medium text-xs flex items-center justify-center uppercase">
-                    {(user.user_metadata?.full_name?.[0] || user.email?.[0] || "A")}
-                  </div>
-                  <span className="text-xs font-medium text-foreground/80 hidden sm:inline">
-                    {user.user_metadata?.full_name || user.email}
-                  </span>
-                </div>
-                <button
-                  onClick={() => signOut()}
-                  className="text-xs text-muted hover:text-foreground transition-colors px-2.5 py-1 rounded-md hover:bg-surface border border-transparent hover:border-border-color cursor-pointer"
-                >
-                  Sign Out
-                </button>
-              </div>
+              <>
+                <span className="key pointer-events-none text-xs font-semibold uppercase">{user.user_metadata?.full_name?.[0] || user.email?.[0] || "A"}</span>
+                <span className="hidden max-w-48 truncate text-sm sm:inline">{user.user_metadata?.full_name || user.email}</span>
+                <button onClick={() => signOut()} className="btn btn-quiet">Sign Out</button>
+              </>
             ) : (
-              <Link
-                href="/login"
-                className="text-xs font-medium text-foreground bg-surface hover:bg-surface/80 border border-border-color px-3.5 py-1.5 rounded-lg transition-all shadow-sm hover:border-accent/40"
-              >
-                Sign In
-              </Link>
+              <Link href="/login" className="btn">Sign In</Link>
             )}
           </div>
+        </header>
+        <div className="px-5 pt-6 text-center lg:hidden">
+          <h1 className="font-serif text-5xl font-medium leading-none tracking-[-0.04em]">Manuscripta</h1>
+          <p className="mt-2 text-muted">Your Cinematic Writing Studio</p>
         </div>
-
-        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-12 flex flex-col items-center text-center">
-          {/* Logo / Title */}
-          <motion.h1
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="font-serif text-5xl md:text-6xl font-bold text-foreground tracking-tight"
-          >
-            Manuscripta
-          </motion.h1>
-
-          {/* Decorative flourish */}
-          <motion.div
-            initial={{ opacity: 0, scaleX: 0 }}
-            animate={{ opacity: 1, scaleX: 1 }}
-            transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="flex items-center gap-3 mt-4"
-          >
-            <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/40" />
-            <svg width="12" height="12" viewBox="0 0 12 12" className="text-accent/40"><path d="M6 0L7.5 4.5L12 6L7.5 7.5L6 12L4.5 7.5L0 6L4.5 4.5Z" fill="currentColor"/></svg>
-            <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/40" />
-          </motion.div>
-
-          {/* Subtitle */}
-          <motion.p
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 font-sans text-sm md:text-base text-muted tracking-[0.15em] sm:tracking-[0.2em] uppercase"
-          >
-            Your Cinematic Writing Studio
-          </motion.p>
-
-          {/* New Book button */}
-          <motion.button
-            onClick={handleNewBook}
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            className="mt-8 inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-foreground text-background font-sans font-medium text-sm transition-colors hover:opacity-90 cursor-pointer shadow-sm"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            New Book
-          </motion.button>
-        </div>
-      </header>
-
-
-
-      {/* ── Library Toolbar ─────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="flex-1 w-full max-w-md relative">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input 
-            type="text"
-            placeholder="Search manuscripts..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            suppressHydrationWarning
-            className="w-full pl-10 pr-4 py-2.5 bg-surface border border-border-color rounded-lg text-sm outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 text-foreground transition-all duration-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] placeholder:text-muted/60"
-          />
-        </div>
-        
-        <div className="flex items-center justify-between gap-3 md:gap-4 w-full md:w-auto">
-          {genres.length > 0 && (
-            <select
-              value={genreFilter || ""}
-              onChange={(e) => setGenreFilter(e.target.value || null)}
-              suppressHydrationWarning
-              className="min-w-0 px-4 py-2.5 bg-surface border border-border-color rounded-full text-sm outline-none focus:border-accent text-muted cursor-pointer"
-            >
-              <option value="">All Genres</option>
-              {genres.map(g => <option key={g} value={g}>{g}</option>)}
-            </select>
-          )}
-
-          <div className="flex items-center bg-surface border border-border-color rounded-lg p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] shrink-0">
-            <button
-              onClick={() => setSortOption("edited")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${sortOption === 'edited' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-foreground'}`}
-            >
-              Recent
-            </button>
-            <button
-              onClick={() => setSortOption("alphabetical")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${sortOption === 'alphabetical' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-foreground'}`}
-            >
-              A-Z
-            </button>
-          </div>
-        </div>
+        <Desk />
       </div>
 
-      {/* ── Book Grid ───────────────────────────────────────────── */}
-      <main className="max-w-7xl mx-auto px-5 sm:px-8 pb-12">
-        {!mounted ? (
-          <div className="flex justify-center items-center py-32">
-            <div className="w-8 h-8 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+      <main className="mx-auto max-w-[96rem] px-5 pb-16 pt-9 sm:px-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-auto font-serif text-3xl font-medium tracking-[-0.02em]">Your books</h2>
+          <div className="relative w-full sm:w-64">
+            <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
+            <input type="search" aria-label="Search manuscripts" placeholder="Search manuscripts..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} suppressHydrationWarning className="field h-10 rounded-full pl-10" />
           </div>
+          {mounted && genres.length > 0 && (
+            <select aria-label="Genre" value={activeGenre ?? ""} onChange={(e) => setGenreFilter(e.target.value || null)} className="btn min-w-0 flex-1 cursor-pointer sm:flex-none">
+              <option value="">All Genres</option>
+              {genres.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          )}
+          <div className="segment" role="group" aria-label="Sort by">
+            <button onClick={() => setSortOption("edited")} aria-pressed={sortOption === "edited"}>Recent</button>
+            <button onClick={() => setSortOption("alphabetical")} aria-pressed={sortOption === "alphabetical"}>A-Z</button>
+          </div>
+        </div>
+
+        {!mounted ? (
+          <div className="flex items-center justify-center py-32"><div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" /></div>
         ) : filteredBooks.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-5 gap-y-10 sm:gap-x-8 sm:gap-y-16 items-end pb-8">
-            {filteredBooks.map((book, index) => (
-              <div key={book.id} className="relative group/shelf">
-                <BookCard book={book} index={index} />
-                {/* Individual shelf line under each book */}
-                <div className="absolute -bottom-2 -inset-x-4 h-2 bg-border-color/50 rounded-full blur-[1px] -z-10 opacity-50 dark:opacity-20" />
-              </div>
-            ))}
+          <div className="shelves mt-4 overflow-x-clip">
+            {filteredBooks.map((book) => <BookCard key={book.id} book={book} />)}
           </div>
         ) : (
-          /* Empty state */
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="flex flex-col items-center justify-center py-32 text-center"
-          >
-            <div className="w-20 h-28 rounded-lg border-2 border-dashed border-foreground/10 flex items-center justify-center mb-6">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-muted/60"
-              >
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-              </svg>
+          <div className="shelves relative mt-4 overflow-x-clip">
+            <div className="shelf-cell col-span-full items-center pb-28 text-center">
+              <p className="font-serif text-2xl">{books.length > 0 ? "No manuscripts found" : "No books yet"}</p>
+              <p className="mt-2 text-sm text-muted">{books.length > 0 ? "Try another search or genre" : "Create your first manuscript to begin"}</p>
+              {books.length === 0 && <button onClick={loadExampleBooks} className="btn mt-6"><Icon name="book" size={16} /> Load example projects</button>}
             </div>
-            <p className="font-serif text-lg text-foreground/70">
-              {books.length > 0 ? "No manuscripts found" : "No books yet"}
-            </p>
-            <p className="mt-1 font-sans text-sm text-muted">
-              {books.length > 0 ? "Try another search or genre" : "Create your first manuscript to begin"}
-            </p>
-            {books.length === 0 && <button
-              onClick={loadExampleBooks}
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface border border-border-color text-sm font-medium text-muted hover:text-foreground hover:border-accent/50 transition-all duration-300 shadow-sm"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></svg>
-              Load example projects
-            </button>}
-          </motion.div>
+          </div>
         )}
-      </main>
 
-      {/* ── Footer whisper ──────────────────────────────────────── */}
-      <footer className="pb-8 text-center">
-        <p className="font-sans text-[10px] tracking-[0.3em] uppercase text-muted/70">
-          Craft worlds. Tell stories.
-        </p>
-      </footer>
+        <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
+          <p>Craft worlds. Tell stories.</p>
+          <div className="flex gap-1">
+            <button onClick={backUp} disabled={!mounted || books.length === 0} className="btn btn-quiet"><Icon name="down" size={16} /> Save a backup</button>
+            <button onClick={() => fileRef.current?.click()} className="btn btn-quiet"><Icon name="up" size={16} /> Restore</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" aria-label="Backup file" className="hidden" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ""; }} />
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }

@@ -83,30 +83,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center px-4 bg-background selection:bg-accent/20">
+    <div className="desk flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-block group">
-            <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground transition-opacity group-hover:opacity-90">
+            <h1 className="font-serif text-5xl font-medium leading-none tracking-[-0.04em]">
               Manuscripta
             </h1>
           </Link>
-          <div className="flex items-center justify-center gap-3 mt-3">
-            <div className="h-px w-8 bg-gradient-to-r from-transparent to-accent/40" />
-            <svg width="10" height="10" viewBox="0 0 12 12" className="text-accent/50">
-              <path d="M6 0L7.5 4.5L12 6L7.5 7.5L6 12L4.5 7.5L0 6L4.5 4.5Z" fill="currentColor" />
-            </svg>
-            <div className="h-px w-8 bg-gradient-to-l from-transparent to-accent/40" />
-          </div>
-          <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted font-sans">
-            Cinematic Studio Cloud
-          </p>
+          <p className="mt-2 text-muted">Cinematic Studio Cloud</p>
         </div>
 
         {/* Configuration Notice if env vars not provided yet */}
         {!isConfigured && (
-          <div className="mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs leading-relaxed">
+          <div className="panel mb-6 p-4 text-sm leading-relaxed">
             <div className="font-semibold mb-1 flex items-center gap-1.5">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"/>
@@ -120,9 +111,9 @@ export default function LoginPage() {
         )}
 
         {/* Auth Card */}
-        <div className="bg-surface/60 backdrop-blur-xl border border-border-color rounded-2xl p-7 shadow-xl shadow-black/5">
+        <div className="panel p-6 sm:p-7">
           {/* Mode Tabs */}
-          <div className="flex items-center bg-background/60 p-1 rounded-xl mb-6 border border-border-color/60">
+          <div className="segment mb-6 flex">
             <button
               type="button"
               onClick={() => {
@@ -130,11 +121,8 @@ export default function LoginPage() {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all duration-200 ${
-                mode === "signin"
-                  ? "bg-surface text-foreground shadow-sm font-semibold"
-                  : "text-muted hover:text-foreground"
-              }`}
+              aria-pressed={mode === "signin"}
+              className="flex-1"
             >
               Sign In
             </button>
@@ -145,63 +133,54 @@ export default function LoginPage() {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all duration-200 ${
-                mode === "signup"
-                  ? "bg-surface text-foreground shadow-sm font-semibold"
-                  : "text-muted hover:text-foreground"
-              }`}
+              aria-pressed={mode === "signup"}
+              className="flex-1"
             >
               Create Account
             </button>
           </div>
 
           {errorMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-500 text-xs">
+            <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-800 dark:text-red-200" role="alert">
               {errorMsg}
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs">
+            <div className="mb-4 rounded-lg border border-emerald-600/40 bg-emerald-500/10 p-3 text-sm text-emerald-900 dark:text-emerald-200" role="status">
               {successMsg}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
-              <div>
-                <label className="block text-xs font-medium text-foreground/70 mb-1.5">
-                  Author Name
-                </label>
+              <label className="block">
+                <span className="label">Author Name</span>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Leo Tolstoy"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border-color text-sm text-foreground focus:outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/20 transition-all placeholder:text-muted/50"
+                  className="field"
                 />
-              </div>
+              </label>
             )}
 
-            <div>
-              <label className="block text-xs font-medium text-foreground/70 mb-1.5">
-                Email Address
-              </label>
+            <label className="block">
+              <span className="label">Email Address</span>
               <input
                 type="email"
                 required
                 placeholder="author@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border-color text-sm text-foreground focus:outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/20 transition-all placeholder:text-muted/50"
+                className="field"
               />
-            </div>
+            </label>
 
-            <div>
-              <label className="block text-xs font-medium text-foreground/70 mb-1.5">
-                Password
-              </label>
+            <label className="block">
+              <span className="label">Password</span>
               <input
                 type="password"
                 required
@@ -209,31 +188,29 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border-color text-sm text-foreground focus:outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/20 transition-all placeholder:text-muted/50"
+                className="field"
               />
               {mode === "signup" && (
-                <p className="mt-1 text-[11px] text-muted">
-                  Must be at least 6 characters.
-                </p>
+                <span className="mt-1.5 block text-sm text-muted">Must be at least 6 characters.</span>
               )}
-            </div>
+            </label>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-2.5 px-4 rounded-lg bg-foreground text-background font-medium text-sm transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-50 cursor-pointer shadow-sm flex items-center justify-center gap-2"
+              className="btn btn-main mt-2 h-11 w-full"
             >
               {loading && (
-                <div className="w-4 h-4 rounded-full border-2 border-background border-t-transparent animate-spin" />
+                <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
               )}
               {mode === "signin" ? "Sign In to Studio" : "Create Studio Account"}
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-border-color/60 text-center">
+          <div className="mt-5 text-center">
             <Link
               href="/"
-              className="text-xs text-muted hover:text-foreground transition-colors inline-flex items-center gap-1.5"
+              className="btn btn-quiet"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"></line>

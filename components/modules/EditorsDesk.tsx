@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useAppStore, type Book } from "@/store/useAppStore";
 import {
   checkOutline,
@@ -11,76 +11,30 @@ import {
   getStats,
   measurePacing,
 } from "@/lib/analysis";
-
-/* ------------------------------------------------------------------ */
-/*  Icons                                                              */
-/* ------------------------------------------------------------------ */
-
-function ZapIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
-
-function BarChartIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="20" x2="18" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="6" y1="20" x2="6" y2="14" />
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Action data                                                        */
-/* ------------------------------------------------------------------ */
+import Counter from "@/components/ui/Counter";
+import Icon from "@/components/ui/Icon";
 
 type Pane = "draft" | "analysis";
 type ActionKey = "stakes" | "subtext" | "pacing";
+type Marks = "none" | "adverbs" | "passive";
 
-interface ActionDef {
-  key: ActionKey;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}
-
-const actions: ActionDef[] = [
-  {
-    key: "stakes",
-    icon: <ZapIcon />,
-    title: "Interrogate Stakes",
-    description: "Find acts without beats and beats without a description",
-  },
-  {
-    key: "subtext",
-    icon: <SearchIcon />,
-    title: "Check Subtext",
-    description: "See which words keep returning and who is on the page",
-  },
-  {
-    key: "pacing",
-    icon: <BarChartIcon />,
-    title: "Pacing Audit",
-    description: "Compare sentence length across your draft",
-  },
+const ACTIONS: { key: ActionKey; title: string; description: string }[] = [
+  { key: "stakes", title: "Interrogate Stakes", description: "Find acts without beats and beats without a description" },
+  { key: "subtext", title: "Check Subtext", description: "See which words keep returning and who is on the page" },
+  { key: "pacing", title: "Pacing Audit", description: "Compare sentence length across your draft" },
 ];
 
-/* ------------------------------------------------------------------ */
-/*  Results                                                            */
-/* ------------------------------------------------------------------ */
+// One capture group each. Otherwise split() returns extra parts and the wrong words are marked.
+const MARKS: Record<Exclude<Marks, "none">, { regex: RegExp; className: string }> = {
+  adverbs: {
+    regex: /\b((?!(?:family|reply|supply|apply|belly|bully|rely|ally|fly|july|lily|jelly|assembly|anomaly|butterfly|holy|ugly|silly)\b)\w+ly)\b/gi,
+    className: "rounded-[2px] bg-[#ffd34d]/75 px-0.5 text-[#241d15]",
+  },
+  passive: {
+    regex: /\b((?:is|are|was|were|be|been|being)\s+\w+(?:ed|en))\b/gi,
+    className: "rounded-[2px] bg-[#ff9d8a]/80 px-0.5 text-[#241d15]",
+  },
+};
 
 interface ResultProps {
   book: Book;
@@ -88,12 +42,12 @@ interface ResultProps {
 }
 
 function ResultText({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm leading-relaxed text-foreground/80">{children}</p>;
+  return <p className="text-[0.95rem] leading-relaxed">{children}</p>;
 }
 
 function ResultNote({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-xs text-muted">
+    <div className="flex items-center gap-2 text-sm text-muted">
       <span className={`w-2 h-2 rounded-full shrink-0 ${color}`} />
       {children}
     </div>
@@ -112,7 +66,7 @@ function StakesResult({ book }: ResultProps) {
     <div className="space-y-3">
       <ul className="space-y-1.5">
         {outline.perAct.map((act) => (
-          <li key={act.id} className="flex justify-between gap-4 text-sm text-foreground/80">
+          <li key={act.id} className="flex justify-between gap-4 text-[0.95rem]">
             <span>{act.title}</span>
             <span className="tabular-nums text-muted">{act.beats} {act.beats === 1 ? "beat" : "beats"}</span>
           </li>
@@ -145,8 +99,8 @@ function SubtextResult({ book, paragraphs }: ResultProps) {
           <ResultText>These words return most often. Are they a motif, or a habit?</ResultText>
           <div className="flex flex-wrap gap-2">
             {words.map(({ word, count }) => (
-              <span key={word} className="px-2.5 py-1 rounded-full border border-border-color bg-surface text-xs text-foreground">
-                {word} <span className="text-muted tabular-nums">{count}</span>
+              <span key={word} className="chip text-foreground!">
+                {word} <span className="tabular-nums text-muted">{count}</span>
               </span>
             ))}
           </div>
@@ -157,7 +111,7 @@ function SubtextResult({ book, paragraphs }: ResultProps) {
       {characters.length > 0 && (
         <ul className="space-y-1.5">
           {characters.map((c, i) => (
-            <li key={`${c.name}-${i}`} className="flex justify-between gap-4 text-sm text-foreground/80">
+            <li key={`${c.name}-${i}`} className="flex justify-between gap-4 text-[0.95rem]">
               <span>{c.name}</span>
               <span className="text-muted text-right">
                 {c.paragraphs > 0 ? `named in ${c.paragraphs} of ${paragraphs.length} paragraphs` : "not clearly named in the draft"}
@@ -169,8 +123,6 @@ function SubtextResult({ book, paragraphs }: ResultProps) {
     </div>
   );
 }
-
-const PART_COLORS = ["bg-blue-500", "bg-indigo-500", "bg-violet-500", "bg-amber-500", "bg-rose-500"];
 
 function PacingResult({ paragraphs }: ResultProps) {
   const parts = measurePacing(paragraphs);
@@ -184,17 +136,17 @@ function PacingResult({ paragraphs }: ResultProps) {
   return (
     <div className="space-y-4">
       {/* Bar chart */}
-      <div className="flex items-end gap-3 h-32">
-        {parts.map((part, i) => (
-          <div key={part.label} className="flex-1 flex flex-col items-center gap-1.5">
-            <span className="text-[10px] text-muted font-medium tabular-nums">{part.avgSentenceLength.toFixed(1)}</span>
+      <div className="flex h-36 items-end gap-3 border-b border-border-color pb-1">
+        {parts.map((part) => (
+          <div key={part.label} className="flex flex-1 flex-col items-center gap-1.5">
+            <span className="text-sm font-semibold tabular-nums">{part.avgSentenceLength.toFixed(1)}</span>
             <motion.div
               initial={{ height: 0 }}
               animate={{ height: (part.avgSentenceLength / longest.avgSentenceLength) * 80 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
-              className={`w-full rounded-t-md ${PART_COLORS[i]}`}
+              className={`w-full max-w-16 rounded-t-[3px] ${part === longest || part === shortest ? "bg-accent" : "bg-foreground/35"}`}
             />
-            <span className="text-[10px] text-muted">{part.label}</span>
+            <span className="text-xs text-muted">{part.label}</span>
           </div>
         ))}
       </div>
@@ -212,57 +164,31 @@ const results: Record<ActionKey, (props: ResultProps) => React.ReactNode> = {
   pacing: PacingResult,
 };
 
-/* ------------------------------------------------------------------ */
-/*  EditorsDesk                                                        */
-/* ------------------------------------------------------------------ */
-
 export default function EditorsDesk() {
   const book = useAppStore((s) => s.getActiveBook());
   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
-  const [annotationMode, setAnnotationMode] = useState<'none' | 'adverbs' | 'passive'>('none');
-  const [copied, setCopied] = useState(false);
+  const [marks, setMarks] = useState<Marks>("none");
+  const setNotice = useAppStore((s) => s.setNotice);
   const [pane, setPane] = useState<Pane>("draft"); // phones show one pane at a time
 
   const manuscript = book?.manuscript;
   const paragraphs = useMemo(() => getParagraphs(manuscript ?? ""), [manuscript]);
   const stats = useMemo(() => getStats(paragraphs), [paragraphs]);
 
-  const renderAnnotatedText = (text: string) => {
-    if (annotationMode === 'none') return text;
-    
-    let regex: RegExp;
-    let className: string;
-
-    if (annotationMode === 'adverbs') {
-      regex = /\b((?!(?:family|reply|supply|apply|belly|bully|rely|ally|fly|july|lily|jelly|assembly|anomaly|butterfly|holy|ugly|silly)\b)\w+ly)\b/gi;
-      className = "bg-amber-500/20 text-amber-700 dark:text-amber-200 border-b border-amber-500/40 rounded px-0.5";
-    } else {
-      // passive voice
-      // One capture group only, otherwise split() returns extra parts and the wrong words are marked
-      regex = /\b((?:is|are|was|were|be|been|being)\s+\w+(?:ed|en))\b/gi;
-      className = "bg-rose-500/20 text-rose-700 dark:text-rose-200 border-b border-rose-500/40 rounded px-0.5";
-    }
-
-    const parts = text.split(regex);
-    // split with regex containing capture groups keeps the captured parts in the array
-    // so odd indices are the matches
-    return parts.map((part, i) => {
-      if (i % 2 === 1) { // It's a match
-        return <span key={i} className={className}>{part}</span>;
-      }
-      return part;
-    });
+  const annotate = (text: string) => {
+    if (marks === "none") return text;
+    const { regex, className } = MARKS[marks];
+    // With a capture group, split() keeps the matches at the odd places
+    return text.split(regex).map((part, i) => (i % 2 ? <mark key={i} className={className}>{part}</mark> : part));
   };
+  const found = marks === "none" ? 0 : paragraphs.reduce((sum, p) => sum + (p.match(MARKS[marks].regex)?.length ?? 0), 0);
 
   const handleExport = () => {
     const data = `Analysis for ${book?.title || 'Draft'}\n\nWord Count: ${stats.wordCount}\nSentences: ${stats.sentenceCount}\nAvg Sentence Length: ${stats.avgSentenceLength} words\nReading Time: ${stats.readingTime} min\n`;
-    navigator.clipboard.writeText(data).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }).catch(() => window.alert("Copying is blocked by the browser."));
+    navigator.clipboard.writeText(data)
+      .then(() => setNotice({ text: "Stats copied" }))
+      .catch(() => setNotice({ text: "Copying is blocked by the browser" }));
   };
-
-  const ResultComponent = activeAction ? results[activeAction] : null;
 
   if (!book) {
     return (
@@ -273,175 +199,81 @@ export default function EditorsDesk() {
   }
 
   return (
-    <div className="flex flex-col md:flex-row h-full">
+    <div className="flex h-full flex-col md:flex-row">
       {/* Phone: switch between the two panes */}
-      <div className="md:hidden px-5 pt-4 pb-3 shrink-0">
-        <div className="flex bg-surface border border-border-color rounded-lg p-1 shadow-sm">
-          {(["draft", "analysis"] as const).map((key) => (
-            <button
-              key={key}
-              onClick={() => setPane(key)}
-              className={`flex-1 px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-300 ${
-                pane === key ? "bg-accent text-white shadow-sm" : "text-muted hover:text-foreground"
-              }`}
-            >
-              {key === "draft" ? "Draft" : "Analysis"}
-            </button>
-          ))}
+      <div className="shrink-0 px-5 pt-4 md:hidden">
+        <div className="segment flex">
+          {(["draft", "analysis"] as const).map((key) => <button key={key} onClick={() => setPane(key)} aria-pressed={pane === key} className="flex-1">{key === "draft" ? "Draft" : "Analysis"}</button>)}
         </div>
       </div>
 
-      {/* Left pane — Draft */}
-      <div className={`${pane === "draft" ? "block" : "hidden"} md:block flex-1 min-h-0 md:flex-none w-full md:w-1/2 md:border-r border-border-color overflow-y-auto px-5 pb-5 md:p-8 relative`}>
-        <div className="max-w-xl mx-auto">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-6 md:mb-8 sticky top-0 bg-background/95 backdrop-blur-sm z-10 py-2">
-            <div>
-              <h2 className="font-serif text-2xl font-semibold text-foreground mb-1">
-                Draft
-              </h2>
-              <p className="text-xs text-muted">
-                Read-only manuscript preview
-              </p>
-            </div>
-            <div className="flex bg-surface border border-border-color rounded-full p-1 shadow-sm">
-              <button onClick={() => setAnnotationMode('none')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'none' ? 'bg-accent text-white' : 'text-muted hover:text-foreground'}`}>Clean</button>
-              <button onClick={() => setAnnotationMode('adverbs')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'adverbs' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400' : 'text-muted hover:text-foreground'}`}>Adverbs</button>
-              <button onClick={() => setAnnotationMode('passive')} className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors ${annotationMode === 'passive' ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400' : 'text-muted hover:text-foreground'}`}>Passive</button>
-            </div>
+      {/* Left pane: draft */}
+      <section aria-label="Draft" className={`${pane === "draft" ? "flex" : "hidden"} min-h-0 flex-1 flex-col md:flex md:w-1/2 md:border-r md:border-border-color`}>
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 px-5 pb-4 pt-5 md:px-9 md:pt-9">
+          <div>
+            <h1 className="font-serif text-[2.1rem] font-medium leading-none tracking-[-0.02em]">Draft</h1>
+            <p className="mt-2 text-sm text-muted" aria-live="polite">{marks === "none" ? "Read-only manuscript preview" : `${found} ${marks === "adverbs" ? (found === 1 ? "adverb" : "adverbs") : "in passive voice"} marked`}</p>
           </div>
-
-          {paragraphs.map((text, i) => (
-            <motion.p
-              key={`p-${i}-${text.slice(0, 20)}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: Math.min(i * 0.05, 0.5), duration: 0.4 }}
-              className="font-serif text-base leading-relaxed mb-4 text-foreground/80"
-            >
-              {renderAnnotatedText(text)}
-            </motion.p>
-          ))}
-          <div className="h-32" />
+          <div className="segment" role="group" aria-label="Mark in the text">
+            <button onClick={() => setMarks("none")} aria-pressed={marks === "none"}>Clean</button>
+            <button onClick={() => setMarks("adverbs")} aria-pressed={marks === "adverbs"}>Adverbs</button>
+            <button onClick={() => setMarks("passive")} aria-pressed={marks === "passive"}>Passive</button>
+          </div>
+        </header>
+        <div className="scroll-slim min-h-0 flex-1 overflow-y-auto px-2 pb-10 sm:px-5 md:px-9" tabIndex={0} role="region" aria-label="Text of the draft">
+          <div className="sheet-paper mx-auto max-w-2xl rounded-[2px] px-5 py-8 sm:px-10">
+            {paragraphs.map((text, i) => <p key={i} className="mb-4 font-prose text-[1.05rem] leading-relaxed">{annotate(text)}</p>)}
+            {paragraphs.length === 0 && <p className="py-10 text-center text-muted">Nothing written yet. The page fills as you write in the Typewriter.</p>}
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Right pane — Analysis */}
-      <div className={`${pane === "analysis" ? "block" : "hidden"} md:block flex-1 min-h-0 md:flex-none w-full md:w-1/2 overflow-y-auto p-5 md:p-8 bg-surface/30`}>
-        <div className="max-w-xl mx-auto">
-          <div className="flex items-center justify-between gap-4 mb-6 md:mb-8">
+      {/* Right pane: analysis */}
+      <section aria-label="Analysis" className={`${pane === "analysis" ? "block" : "hidden"} scroll-slim min-h-0 flex-1 overflow-y-auto bg-sidebar px-5 pb-12 pt-5 md:block md:w-1/2 md:px-9 md:pt-9`}>
+        <div className="mx-auto max-w-2xl">
+          <header className="flex items-end justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-accent">
-                  <BarChartIcon />
-                </span>
-                <h2 className="font-serif text-2xl font-semibold text-foreground">
-                  Analysis
-                </h2>
+              <h2 className="font-serif text-[2.1rem] font-medium leading-none tracking-[-0.02em]">Analysis</h2>
+              <p className="mt-2 text-sm text-muted">Calculated from your draft and Blueprint</p>
+            </div>
+            <button onClick={handleExport} className="btn"><Icon name="copy" size={16} /> Export Stats</button>
+          </header>
+
+          {/* Instruments */}
+          <dl className="panel mt-6 grid grid-cols-2 gap-px overflow-hidden bg-border-color! xl:grid-cols-4">
+            {([["Words", stats.wordCount], ["Sentences", stats.sentenceCount], ["Avg Words/Sent", stats.avgSentenceLength], ["Min Read", stats.readingTime]] as const).map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse items-center gap-2 bg-surface px-2 py-4">
+                <dt className="text-[0.8rem] text-muted">{label}</dt>
+                <dd className="text-xl">{label === "Words" ? <Counter value={Number(value)} digits={5} label="Words" /> : <span className="block font-serif text-3xl leading-9 tabular-nums">{typeof value === "number" ? value.toLocaleString("en-US") : value}</span>}</dd>
               </div>
-              <p className="text-xs text-muted">
-                Calculated from your draft and Blueprint
-              </p>
-            </div>
-            
-            <button
-              onClick={handleExport}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface border border-border-color text-xs font-medium text-muted hover:text-foreground hover:bg-background transition-colors"
-            >
-              {copied ? (
-                <>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-emerald-500" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  <span className="text-emerald-500">Copied</span>
-                </>
-              ) : (
-                <>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
-                  Export Stats
-                </>
-              )}
-            </button>
-          </div>
+            ))}
+          </dl>
 
-          {/* Client-Side Stats */}
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-6 md:mb-8">
-            <div className="p-3 bg-background border border-border-color rounded-xl flex flex-col justify-center text-center shadow-sm">
-              <span className="text-xl font-bold text-foreground font-serif">{stats.wordCount.toLocaleString()}</span>
-              <span className="text-[10px] text-muted uppercase tracking-wider mt-1">Words</span>
-            </div>
-            <div className="p-3 bg-background border border-border-color rounded-xl flex flex-col justify-center text-center shadow-sm">
-              <span className="text-xl font-bold text-foreground font-serif">{stats.sentenceCount.toLocaleString()}</span>
-              <span className="text-[10px] text-muted uppercase tracking-wider mt-1">Sentences</span>
-            </div>
-            <div className="p-3 bg-background border border-border-color rounded-xl flex flex-col justify-center text-center shadow-sm">
-              <span className="text-xl font-bold text-foreground font-serif">{stats.avgSentenceLength}</span>
-              <span className="text-[10px] text-muted uppercase tracking-wider mt-1">Avg Words/Sent</span>
-            </div>
-            <div className="p-3 bg-background border border-border-color rounded-xl flex flex-col justify-center text-center shadow-sm">
-              <span className="text-xl font-bold text-foreground font-serif">{stats.readingTime}</span>
-              <span className="text-[10px] text-muted uppercase tracking-wider mt-1">Min Read</span>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="space-y-3 mb-8">
-            {actions.map((action) => {
-              const isActive = activeAction === action.key;
+          {/* Each check opens right below its button */}
+          <div className="mt-6 space-y-3">
+            {ACTIONS.map(({ key, title, description }) => {
+              const isActive = activeAction === key;
+              const Result = results[key];
               return (
-                <motion.button
-                  key={action.key}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() =>
-                    setActiveAction(isActive ? null : action.key)
-                  }
-                  className={`w-full p-4 rounded-xl border text-left group transition-all duration-300 ${
-                    isActive
-                      ? "border-accent/50 bg-accent/5"
-                      : "border-border-color bg-surface hover:border-accent/30 hover:bg-accent/5"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="text-xl mt-0.5">{action.icon}</span>
-                    <div>
-                      <p
-                        className={`font-medium transition-colors duration-300 ${
-                          isActive ? "text-accent" : "text-foreground group-hover:text-accent"
-                        }`}
-                      >
-                        {action.title}
-                      </p>
-                      <p className="text-sm text-muted mt-0.5">
-                        {action.description}
-                      </p>
-                    </div>
-                  </div>
-                </motion.button>
+                <div key={key} className="panel overflow-hidden">
+                  <button onClick={() => setActiveAction(isActive ? null : key)} aria-expanded={isActive} className="flex w-full cursor-pointer items-center gap-4 p-4 text-left">
+                    <span className="key" data-down={isActive}><Icon name="chevron" size={17} className={`transition-transform duration-300 ${isActive ? "rotate-90" : ""}`} /></span>
+                    <span>
+                      <span className="block font-semibold">{title}</span>
+                      <span className="mt-0.5 block text-sm text-muted">{description}</span>
+                    </span>
+                  </button>
+                  {isActive && (
+                    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="border-t border-border-color p-5">
+                      <Result book={book} paragraphs={paragraphs} />
+                    </motion.div>
+                  )}
+                </div>
               );
             })}
           </div>
-
-          {/* Result */}
-          <AnimatePresence mode="wait">
-            {activeAction && ResultComponent && (
-              <motion.div
-                key={activeAction}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.35 }}
-                className="p-5 rounded-xl border border-border-color bg-background"
-              >
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xs font-medium uppercase tracking-wider text-accent">
-                    Analysis Result
-                  </span>
-                  <span className="flex-1 h-px bg-border-color" />
-                </div>
-                <ResultComponent book={book} paragraphs={paragraphs} />
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
