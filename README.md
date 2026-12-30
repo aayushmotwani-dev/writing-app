@@ -1,8 +1,8 @@
-# Manuscripta
+# Manuscripta — story planning and screenplay editor
 
-A web app for writing stories and screenplays. I wanted one place to plan and write, instead of switching between a text editor, notes and plot boards, so I built this.
+[Open Manuscripta](https://writingapp-aayush.vercel.app)
 
-**[Open the live app](https://writingapp-aayush.vercel.app)**
+I kept switching between my draft, character notes and plot boards. I built Manuscripta in Next.js and TypeScript so I could write a scene, trace relationships on a React Flow map and check the timeline in one place.
 
 <p align="center">
   <img src="public/gallery/typewriter.png" width="48%" alt="The Typewriter editor" />
@@ -49,3 +49,7 @@ npm run dev
 The app runs at http://localhost:3000.
 
 For login and cloud sync, copy `.env.example` to `.env.local` and add your own Supabase URL and anon key. The database setup is described in [supabase/README.md](supabase/README.md).
+
+---
+
+[Aayush Motwani](https://github.com/aayushmotwani-dev) · [Engineering portfolio](https://aayushmotwani.vercel.app/)
