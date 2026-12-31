@@ -2,7 +2,8 @@
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 
-function start() {
+/** Opening the audio device takes the browser about 0.1 s, so call this before the first sound is due. */
+export function start() {
   if (typeof window === "undefined" || !window.AudioContext) return null;
   context ??= new AudioContext();
   if (context.state === "suspended") void context.resume();

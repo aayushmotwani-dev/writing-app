@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 import { FINISHES, INKS, type FinishId, type Machine } from "@/lib/machine";
 import { getParagraphs } from "@/lib/analysis";
 import { countWords } from "@/lib/text";
-import { play } from "@/lib/sound";
+import { play, start as startSound } from "@/lib/sound";
 import { useAppStore } from "@/store/useAppStore";
 import Icon from "@/components/ui/Icon";
 
@@ -120,6 +120,7 @@ export default function Desk() {
               spellCheck={false}
               suppressHydrationWarning
               placeholder="Type a title"
+              onFocus={() => { if (soundOn) startSound(); }}
               onChange={(e) => {
                 const next = e.target.value;
                 change(next, next.length < title.length ? "\b" : next.at(-1) ?? " ");

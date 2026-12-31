@@ -111,6 +111,8 @@ export class Machine {
   private awake = 0;
   private last = 0;
   private frame = 0;
+  private moved = true;                            // a part moved, so its shadow did too
+  private slow = 0;                                // slow frames in a row
   private visible = true;
   private ready = false;
   private size = { w: 1, h: 1 };
@@ -128,6 +130,7 @@ export class Machine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;    // see tick
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     this.key.position.set(-3.4, 6, 3.6);
@@ -495,20 +498,28 @@ export class Machine {
     if (!this.frame && this.ready && this.visible) { this.last = performance.now(); this.frame = requestAnimationFrame(this.tick); }
   };
 
+  // this.frame stays set until the end. Turning the camera calls wake() in the middle of a frame,
+  // and that would book one more frame each time: 1, 2, 4, 8 ...
   private tick = (now: number) => {
-    this.frame = 0;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    if (!this.visible) return;
+    if (!this.visible) { this.frame = 0; return; }
     this.step(dt);
+    this.renderer.shadowMap.needsUpdate = this.moved;
+    this.moved = false;
     this.renderer.render(this.scene, this.camera);
+    // A device that stays below 30 pictures a second gets a slightly softer one instead
+    this.slow = dt > 0.034 ? this.slow + 1 : 0;
+    const ratio = this.renderer.getPixelRatio();
+    if (this.slow > 10 && ratio > 0.8) { this.renderer.setPixelRatio(Math.max(0.8, ratio * 0.75)); this.slow = 0; this.awake = Math.max(this.awake, 0.1); }
     this.awake -= dt;
-    if (this.awake > 0 || this.queue.length) this.frame = requestAnimationFrame(this.tick);
+    this.frame = this.awake > 0 || this.queue.length ? requestAnimationFrame(this.tick) : 0;
   };
 
   /** Moves a value and keeps drawing while it has not arrived. */
   private go(from: number, to: number, speed: number, dt: number) {
     const next = this.calm ? to : ease(from, to, speed, dt);
+    if (next !== from) this.moved = true;
     if (Math.abs(next - to) > 0.0005) { this.awake = Math.max(this.awake, 0.1); return next; }
     return to;
   }
@@ -527,6 +538,7 @@ export class Machine {
     }
     for (const [name, time] of this.bars) {
       const t = time + dt, { axis, swing } = this.axes.get(name)!;
+      this.moved = true;
       // Up in 55 ms, back in 110 ms
       const up = t < 0.055 ? (t / 0.055) ** 2 : Math.max(0, 1 - (t - 0.055) / 0.11);
       this.parts.get(name)!.quaternion.setFromAxisAngle(axis, swing * up);
