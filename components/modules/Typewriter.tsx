@@ -111,6 +111,14 @@ export default function Typewriter() {
         style: `min-height: 60vh;`,
         "aria-label": "Manuscript",
       },
+      handleDOMEvents: {
+        // On a busy page a key can arrive before ProseMirror has noticed a click or the End key.
+        // The text then lands at the old cursor, so read the cursor first.
+        keydown: (view) => {
+          if (!view.composing) (view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
+          return false;
+        },
+      },
       handleKeyDown: (_view, e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return false;
         const { soundOn } = useAppStore.getState();
